@@ -367,6 +367,8 @@
           gunlukDoz: Number(ref.gunlukDoz) || 1,
           saatler: Array.isArray(ref.saatler) && ref.saatler.length ? [...ref.saatler] : ["08:00"],
           acTok: ref.acTok || "Tok",
+          fiyat: ref.fiyat ?? null,
+          foto: ref.foto || "",
           skt: ref.skt || "",
           barkod: ref.barkod || "",
           not: ref.not || "",
@@ -460,6 +462,7 @@
     if (ref) {
       if (ref.gunlukDoz) el.gunlukDoz.value = ref.gunlukDoz;
       if (ref.acTok) el.acTok.value = ref.acTok;
+      if (ref.fiyat !== undefined && ref.fiyat !== null) el.ilacFiyat.value = ref.fiyat;
       if (ref.not && !el.kullanimNot.value) el.kullanimNot.value = ref.not;
     }
     canliKontrolGuncelle();
@@ -893,6 +896,10 @@
     if (eslesenRef) {
       el.ilacAd.value = eslesenRef.ad;
       if (eslesenRef.toplamTablet) el.toplamTablet.value = eslesenRef.toplamTablet;
+      if (eslesenRef.fiyat !== undefined && eslesenRef.fiyat !== null) {
+        el.ilacFiyat.value = eslesenRef.fiyat;
+        doldurulanlar.push("Fiyat");
+      }
       if (eslesenRef.not) el.kullanimNot.value = eslesenRef.not;
       doldurulanlar.push("İlaç Adı", "Tablet");
     } else {
