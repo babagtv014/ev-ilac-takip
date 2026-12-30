@@ -65,10 +65,14 @@
           <div class="ocr-row">
             <div>
               <strong>Etiket Fotoğrafı Tara (OCR)</strong>
-              <div class="hint">Eczane etiketini seçin, bilgiler forma otomatik dolsun.</div>
+              <div class="hint">Galeriden seçin veya kamerayla çekin, bilgiler forma otomatik dolsun.</div>
             </div>
-            <label class="btn btn-secondary btn-sm ocr-btn" for="etiketFotoInput">Fotoğraf Seç</label>
-            <input type="file" id="etiketFotoInput" accept="image/*" capture="environment" hidden />
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <label class="btn btn-secondary btn-sm ocr-btn" for="etiketFotoInput">Galeriden Seç</label>
+              <label class="btn btn-primary btn-sm ocr-btn" for="etiketKameraInput">Kamerayla Çek</label>
+            </div>
+            <input type="file" id="etiketFotoInput" accept="image/*" hidden />
+            <input type="file" id="etiketKameraInput" accept="image/*" capture="environment" hidden />
           </div>
           <div id="ocrDurum" class="ocr-status" hidden></div>
           <pre id="ocrMetinOnizleme" class="ocr-preview" hidden></pre>

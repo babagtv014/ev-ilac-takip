@@ -43,6 +43,7 @@
     bosListeMesaj: document.getElementById("bosListeMesaj"),
     raporTarihi: document.getElementById("raporTarihi"),
     etiketFotoInput: document.getElementById("etiketFotoInput"),
+    etiketKameraInput: document.getElementById("etiketKameraInput"),
     ocrDurum: document.getElementById("ocrDurum"),
     ocrMetinOnizleme: document.getElementById("ocrMetinOnizleme")
   };
@@ -777,6 +778,7 @@
       el.ocrDurum.textContent = "Tarama sırasında bir hata oluştu.";
     } finally {
       el.etiketFotoInput.value = "";
+      el.etiketKameraInput.value = "";
     }
   }
 
@@ -810,6 +812,10 @@
     el.aramaInput.addEventListener("input", renderTablo);
     el.filtreSelect.addEventListener("change", renderTablo);
     el.etiketFotoInput.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (file) etiketFotoTara(file);
+    });
+    el.etiketKameraInput.addEventListener("change", (e) => {
       const file = e.target.files && e.target.files[0];
       if (file) etiketFotoTara(file);
     });
