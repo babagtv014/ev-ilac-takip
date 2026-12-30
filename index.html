@@ -88,6 +88,18 @@
             <input type="file" id="etiketFotoInput" accept="image/*" hidden />
             <input type="file" id="etiketKameraInput" accept="image/*" capture="environment" hidden />
           </div>
+          <div class="ocr-row" style="padding-top:6px; border-top:1px dashed var(--border);">
+            <div>
+              <strong>Barkod / QR Kod Tara</strong>
+              <div class="hint">Kutu üzerindeki barkod veya karekodu okutun, ilaç otomatik dolsun.</div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <label class="btn btn-secondary btn-sm ocr-btn" for="barkodFotoInput">Barkod Seç</label>
+              <label class="btn btn-primary btn-sm ocr-btn" for="barkodKameraInput">Barkod Çek</label>
+            </div>
+            <input type="file" id="barkodFotoInput" accept="image/*" hidden />
+            <input type="file" id="barkodKameraInput" accept="image/*" capture="environment" hidden />
+          </div>
           <div id="ocrDurum" class="ocr-status" hidden></div>
           <pre id="ocrMetinOnizleme" class="ocr-preview" hidden></pre>
         </div>
@@ -235,6 +247,7 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="https://unpkg.com/@zxing/library@0.20.0/umd/index.min.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

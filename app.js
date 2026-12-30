@@ -49,6 +49,8 @@
     raporTarihi: document.getElementById("raporTarihi"),
     etiketFotoInput: document.getElementById("etiketFotoInput"),
     etiketKameraInput: document.getElementById("etiketKameraInput"),
+    barkodFotoInput: document.getElementById("barkodFotoInput"),
+    barkodKameraInput: document.getElementById("barkodKameraInput"),
     ocrDurum: document.getElementById("ocrDurum"),
     ocrMetinOnizleme: document.getElementById("ocrMetinOnizleme"),
     ozelModal: document.getElementById("ozelModal"),
@@ -986,6 +988,92 @@
     }
   }
 
+  function barkoddanEanCikar(hamKod) {
+    const temiz = (hamKod || "").trim();
+    // İTS Karekod (GS1 DataMatrix): 01 + 14 haneli GTIN (ilk hanesi genellikle 0)
+    const itsEslesme = temiz.match(/^010?(\d{13})/);
+    if (itsEslesme) return itsEslesme[1];
+    const rakamlar = temiz.replace(/\D/g, "");
+    if (rakamlar.length === 14 && rakamlar.startsWith("0")) return rakamlar.slice(1);
+    return rakamlar || temiz;
+  }
+
+  async function barkodTara(file) {
+    if (!file) return;
+    el.ocrDurum.hidden = false;
+    el.ocrDurum.classList.remove("error");
+    el.ocrDurum.textContent = "Barkod / QR kod okunuyor...";
+    el.ocrMetinOnizleme.hidden = true;
+
+    try {
+      let okunan = "";
+      const imgUrl = URL.createObjectURL(file);
+      const img = new Image();
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = reject;
+        img.src = imgUrl;
+      });
+
+      if ("BarcodeDetector" in window) {
+        try {
+          const detector = new window.BarcodeDetector({
+            formats: ["ean_13", "ean_8", "code_128", "qr_code", "data_matrix", "upc_a"]
+          });
+          const sonuclar = await detector.detect(img);
+          if (sonuclar && sonuclar.length > 0) {
+            okunan = sonuclar[0].rawValue || "";
+          }
+        } catch {
+          // Tarayıcı desteklemiyorsa ZXing'e düş
+        }
+      }
+
+      if (!okunan && typeof ZXing !== "undefined" && ZXing.BrowserMultiFormatReader) {
+        try {
+          const reader = new ZXing.BrowserMultiFormatReader();
+          const res = await reader.decodeFromImageElement(img);
+          okunan = res && res.getText ? res.getText() : String(res?.text || "");
+        } catch {
+          okunan = "";
+        }
+      }
+
+      URL.revokeObjectURL(imgUrl);
+
+      if (!okunan) {
+        el.ocrDurum.classList.add("error");
+        el.ocrDurum.textContent = "Barkod veya QR kod okunamadı. Daha net ve yakın bir fotoğraf deneyin.";
+        return;
+      }
+
+      const ean = barkoddanEanCikar(okunan);
+      el.ocrMetinOnizleme.textContent = `Okunan Kod: ${okunan}${ean !== okunan ? ` (Barkod: ${ean})` : ""}`;
+      el.ocrMetinOnizleme.hidden = false;
+
+      const eslesenRef = referansIlaclar.find((r) => r.barkod && (norm(r.barkod) === norm(ean) || norm(r.barkod) === norm(okunan)));
+      if (eslesenRef) {
+        el.ilacAd.value = eslesenRef.ad;
+        if (eslesenRef.toplamTablet) el.toplamTablet.value = eslesenRef.toplamTablet;
+        if (eslesenRef.gunlukDoz) el.gunlukDoz.value = eslesenRef.gunlukDoz;
+        if (eslesenRef.acTok) el.acTok.value = eslesenRef.acTok;
+        if (eslesenRef.fiyat !== undefined && eslesenRef.fiyat !== null) el.ilacFiyat.value = eslesenRef.fiyat;
+        if (eslesenRef.not) el.kullanimNot.value = eslesenRef.not;
+        canliKontrolGuncelle();
+        el.ocrDurum.textContent = `Barkod eşleşti: "${eslesenRef.ad}" bilgileri forma dolduruldu.`;
+      } else {
+        el.ocrDurum.textContent = `Kod okundu (${ean}), ancak kayıtlı veritabanında bulunamadı. İlaç adını yazıp Web'de Ara ile kontrol edebilirsiniz.`;
+      }
+    } catch (err) {
+      console.error("Barkod tarama hatası:", err);
+      el.ocrDurum.classList.add("error");
+      el.ocrDurum.textContent = "Barkod okunurken bir hata oluştu.";
+    } finally {
+      el.barkodFotoInput.value = "";
+      el.barkodKameraInput.value = "";
+    }
+  }
+
   // Olay Dinleyicileri
   function bindEvents() {
     el.ilacForm.addEventListener("submit", ilacEkle);
@@ -1098,6 +1186,14 @@
     el.etiketKameraInput.addEventListener("change", (e) => {
       const file = e.target.files && e.target.files[0];
       if (file) etiketFotoTara(file);
+    });
+    el.barkodFotoInput.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (file) barkodTara(file);
+    });
+    el.barkodKameraInput.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (file) barkodTara(file);
     });
 
     el.ilacTabloGovde.addEventListener("click", (e) => {
