@@ -51,6 +51,8 @@
     themeToggleText: document.getElementById("themeToggleText")
   };
 
+  let installPromptEvent = null;
+
   function temaUygula(tema) {
     const isLight = tema === "light";
     document.documentElement.dataset.theme = isLight ? "light" : "dark";
@@ -72,6 +74,44 @@
       const yeniTema = document.documentElement.dataset.theme === "light" ? "dark" : "light";
       localStorage.setItem(STORAGE_KEY_THEME, yeniTema);
       temaUygula(yeniTema);
+    });
+  }
+
+  function mobilKurulumBaslat() {
+    const buton = document.createElement("button");
+    buton.type = "button";
+    buton.id = "mobileInstall";
+    buton.className = "mobile-install";
+    buton.textContent = "Telefonuma Yükle";
+    buton.hidden = true;
+    document.querySelector(".header-actions")?.appendChild(buton);
+
+    window.addEventListener("beforeinstallprompt", (event) => {
+      event.preventDefault();
+      installPromptEvent = event;
+      buton.hidden = false;
+    });
+
+    buton.addEventListener("click", async () => {
+      if (!installPromptEvent) return;
+      installPromptEvent.prompt();
+      await installPromptEvent.userChoice;
+      installPromptEvent = null;
+      buton.hidden = true;
+    });
+
+    window.addEventListener("appinstalled", () => {
+      buton.hidden = true;
+      installPromptEvent = null;
+    });
+  }
+
+  function serviceWorkerKaydet() {
+    if (!("serviceWorker" in navigator)) return;
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch((error) => {
+        console.warn("Service worker kaydedilemedi:", error);
+      });
     });
   }
 
@@ -870,6 +910,8 @@
 
   async function init() {
     temaBaslat();
+    mobilKurulumBaslat();
+    serviceWorkerKaydet();
     yereldenYukle();
     bindEvents();
     await jsonVeritabaniniYukle();

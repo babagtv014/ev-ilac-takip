@@ -1,0 +1,20 @@
+{
+  "name": "Ev İlaç ve Reçete Takip",
+  "short_name": "İlaç Takip",
+  "description": "Ev ilaçları, doz hatırlatmaları ve SKT takibi",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#070b09",
+  "theme_color": "#070b09",
+  "lang": "tr",
+  "icons": [
+    {
+      "src": "logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
