@@ -100,14 +100,6 @@
               <datalist id="ilacOneriListesi"></datalist>
             </div>
             <div class="field">
-              <label for="etkenMadde">Etken Madde</label>
-              <input type="text" id="etkenMadde" placeholder="Örn: Parasetamol (opsiyonel)" />
-            </div>
-            <div class="field">
-              <label for="barkod">Barkod / Kod</label>
-              <input type="text" id="barkod" placeholder="Örn: 8699525010018" />
-            </div>
-            <div class="field">
               <label for="toplamTablet">Toplam Tablet *</label>
               <input type="number" id="toplamTablet" min="0" value="20" required />
             </div>
@@ -116,20 +108,12 @@
               <input type="number" id="gunlukDoz" min="1" max="12" value="1" required />
             </div>
             <div class="field">
-              <label for="saatler">Saatler (virgülle) *</label>
-              <input type="text" id="saatler" placeholder="Örn: 08:00, 20:00" value="08:00" required />
-            </div>
-            <div class="field">
               <label for="acTok">Aç / Tok Bilgisi *</label>
               <select id="acTok" required>
                 <option value="Tok">Tok</option>
                 <option value="Aç">Aç</option>
                 <option value="Fark Etmez">Fark Etmez</option>
               </select>
-            </div>
-            <div class="field">
-              <label for="skt">Son Kullanma Tarihi (SKT)</label>
-              <input type="date" id="skt" />
             </div>
             <div class="field" style="grid-column: 1 / -1;">
               <label for="kullanimNot">Kullanım Rutini / Not</label>
@@ -162,11 +146,10 @@
       <div class="panel-header">
         <h2>Evdeki İlaçlar</h2>
         <div class="list-controls no-print">
-          <input type="search" id="aramaInput" placeholder="Ad, etken madde veya barkod ara..." />
+          <input type="search" id="aramaInput" placeholder="İlaç adı ara..." />
           <select id="filtreSelect">
             <option value="tumu">Tümü</option>
             <option value="kritik">Kritik Stok</option>
-            <option value="skt">SKT Yaklaşan / Geçmiş</option>
           </select>
           <button type="button" class="btn btn-danger-ghost" id="btnTumunuSil">Tümünü Kaldır</button>
         </div>
@@ -176,12 +159,10 @@
         <table class="med-table">
           <thead>
             <tr>
-              <th>İlaç &amp; Etken Madde</th>
-              <th>Barkod</th>
+              <th>İlaç</th>
               <th>Stok</th>
-              <th>Doz &amp; Saatler</th>
+              <th>Doz</th>
               <th>Aç/Tok</th>
-              <th>SKT</th>
               <th>Kullanım Kaydı</th>
               <th class="no-print">İşlem</th>
             </tr>
@@ -200,6 +181,18 @@
       <p>Bu rapor bilgilendirme amaçlıdır. İlaç kullanımı ve etkileşimler için doktorunuza veya eczacınıza danışınız.</p>
     </footer>
   </main>
+
+  <!-- Özel Onay / Bilgi Penceresi -->
+  <div id="ozelModal" class="modal-backdrop no-print" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modalBaslik">
+      <h3 id="modalBaslik" class="modal-title">Onay</h3>
+      <p id="modalMesaj" class="modal-message"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="modalIptalBtn">Vazgeç</button>
+        <button type="button" class="btn btn-primary" id="modalOnayBtn">Tamam</button>
+      </div>
+    </div>
+  </div>
 
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <script src="app.js"></script>

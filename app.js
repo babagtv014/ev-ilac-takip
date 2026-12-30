@@ -24,13 +24,9 @@
     genelUyarilar: document.getElementById("genelUyarilar"),
     ilacForm: document.getElementById("ilacForm"),
     ilacAd: document.getElementById("ilacAd"),
-    etkenMadde: document.getElementById("etkenMadde"),
-    barkod: document.getElementById("barkod"),
     toplamTablet: document.getElementById("toplamTablet"),
     gunlukDoz: document.getElementById("gunlukDoz"),
-    saatler: document.getElementById("saatler"),
     acTok: document.getElementById("acTok"),
-    skt: document.getElementById("skt"),
     kullanimNot: document.getElementById("kullanimNot"),
     ilacOneriListesi: document.getElementById("ilacOneriListesi"),
     canliKontrolKutusu: document.getElementById("canliKontrolKutusu"),
@@ -47,6 +43,11 @@
     etiketKameraInput: document.getElementById("etiketKameraInput"),
     ocrDurum: document.getElementById("ocrDurum"),
     ocrMetinOnizleme: document.getElementById("ocrMetinOnizleme"),
+    ozelModal: document.getElementById("ozelModal"),
+    modalBaslik: document.getElementById("modalBaslik"),
+    modalMesaj: document.getElementById("modalMesaj"),
+    modalIptalBtn: document.getElementById("modalIptalBtn"),
+    modalOnayBtn: document.getElementById("modalOnayBtn"),
     themeToggle: document.getElementById("themeToggle"),
     themeToggleText: document.getElementById("themeToggleText")
   };
@@ -319,24 +320,13 @@
 
   function canliKontrolGuncelle() {
     const ad = el.ilacAd.value;
-    const barkod = el.barkod.value;
-    const etken = el.etkenMadde.value;
     const kutular = [];
 
-    const eslesen = stokEslesmesiBul(ad, barkod);
+    const eslesen = stokEslesmesiBul(ad, "");
     if (eslesen) {
       kutular.push(
         `<div class="alert alert-warning">
           <span><strong>Evde Mevcut:</strong> "${escapeHtml(eslesen.ad)}" ilacından evde şu an <strong>${eslesen.toplamTablet} tablet</strong> mevcut.</span>
-        </div>`
-      );
-    }
-
-    const etkilesimler = etkilesimleriBul(etken);
-    for (const u of etkilesimler) {
-      kutular.push(
-        `<div class="alert alert-danger">
-          <span><strong>Etkileşim Uyarısı:</strong> ${escapeHtml(u.mesaj)}</span>
         </div>`
       );
     }
@@ -349,14 +339,8 @@
     const nAd = norm(el.ilacAd.value);
     const ref = referansIlaclar.find((i) => norm(i.ad) === nAd);
     if (ref) {
-      if (!el.etkenMadde.value) el.etkenMadde.value = ref.etkenMadde;
-      if (!el.barkod.value && ref.barkod) el.barkod.value = ref.barkod;
       if (ref.gunlukDoz) el.gunlukDoz.value = ref.gunlukDoz;
-      if (Array.isArray(ref.saatler) && ref.saatler.length) {
-        el.saatler.value = ref.saatler.join(", ");
-      }
       if (ref.acTok) el.acTok.value = ref.acTok;
-      if (ref.skt) el.skt.value = ref.skt;
       if (ref.not && !el.kullanimNot.value) el.kullanimNot.value = ref.not;
     }
     canliKontrolGuncelle();
@@ -366,30 +350,26 @@
   function ilacEkle(e) {
     e.preventDefault();
     const ad = el.ilacAd.value.trim();
-    const etkenMadde = el.etkenMadde.value.trim();
-    const barkod = el.barkod.value.trim();
     const toplamTablet = Math.max(0, Number(el.toplamTablet.value) || 0);
     const gunlukDoz = Math.max(1, Number(el.gunlukDoz.value) || 1);
-    const saatListesi = parseSaatler(el.saatler.value);
     const acTok = el.acTok.value;
-    const skt = el.skt.value;
     const not = el.kullanimNot.value.trim();
 
-    if (!ad || saatListesi.length === 0) {
-      alert("Lütfen en azından ilaç adını ve geçerli saat bilgisini (ör: 08:00, 20:00) girin.");
+    if (!ad) {
+      ozelBilgi("Lütfen en azından ilaç adını girin.", "Eksik Bilgi");
       return;
     }
 
     const yeni = {
       id: "ilc-" + Date.now(),
       ad,
-      etkenMadde,
-      barkod,
+      etkenMadde: "",
+      barkod: "",
       toplamTablet,
       gunlukDoz,
-      saatler: saatListesi,
+      saatler: ["08:00"],
       acTok,
-      skt,
+      skt: "",
       not,
       icilenSayi: 0,
       sonAlimZamani: null
@@ -400,7 +380,6 @@
     el.ilacForm.reset();
     el.toplamTablet.value = 20;
     el.gunlukDoz.value = 1;
-    el.saatler.value = "08:00";
     el.canliKontrolKutusu.innerHTML = "";
     renderAll();
   }
@@ -454,24 +433,71 @@
     renderAll();
   }
 
-  function tumIlaclariKaldir() {
+  function ozelModalAc({ baslik = "Bilgi", mesaj = "", onayMetni = "Tamam", iptalGoster = false, tehlikeli = false }) {
+    return new Promise((resolve) => {
+      el.modalBaslik.textContent = baslik;
+      el.modalMesaj.textContent = mesaj;
+      el.modalOnayBtn.textContent = onayMetni;
+      el.modalOnayBtn.className = tehlikeli ? "btn btn-danger" : "btn btn-primary";
+      el.modalIptalBtn.hidden = !iptalGoster;
+      el.ozelModal.hidden = false;
+
+      const kapat = (sonuc) => {
+        el.ozelModal.hidden = true;
+        el.modalOnayBtn.removeEventListener("click", onOnay);
+        el.modalIptalBtn.removeEventListener("click", onIptal);
+        el.ozelModal.removeEventListener("click", onBackdrop);
+        resolve(sonuc);
+      };
+
+      const onOnay = () => kapat(true);
+      const onIptal = () => kapat(false);
+      const onBackdrop = (e) => {
+        if (e.target === el.ozelModal) kapat(false);
+      };
+
+      el.modalOnayBtn.addEventListener("click", onOnay);
+      el.modalIptalBtn.addEventListener("click", onIptal);
+      el.ozelModal.addEventListener("click", onBackdrop);
+    });
+  }
+
+  function ozelOnay(mesaj, baslik = "Onay Gerekli", onayMetni = "Evet, Sil", tehlikeli = true) {
+    return ozelModalAc({ baslik, mesaj, onayMetni, iptalGoster: true, tehlikeli });
+  }
+
+  function ozelBilgi(mesaj, baslik = "Bilgi") {
+    return ozelModalAc({ baslik, mesaj, onayMetni: "Tamam", iptalGoster: false, tehlikeli: false });
+  }
+
+  async function tumIlaclariKaldir() {
     if (ilaclar.length === 0) {
-      alert("Kaldırılacak ilaç bulunmuyor.");
+      await ozelBilgi("Kaldırılacak ilaç bulunmuyor.", "Liste Boş");
       return;
     }
-    if (!confirm(`Tüm ilaçları (${ilaclar.length} adet) kullanımdan kaldırmak ve listeyi temizlemek istediğinize emin misiniz?`)) {
-      return;
-    }
+    const onay = await ozelOnay(
+      `Tüm ilaçları (${ilaclar.length} adet) kullanımdan kaldırmak ve listeyi temizlemek istediğinize emin misiniz?`,
+      "Tüm İlaçları Kaldır",
+      "Tümünü Kaldır",
+      true
+    );
+    if (!onay) return;
     ilaclar = [];
     dozDurumu = {};
     kaydet();
     renderAll();
   }
 
-  function ilacSil(id) {
+  async function ilacSil(id) {
     const ilac = ilaclar.find((i) => i.id === id);
     if (!ilac) return;
-    if (!confirm(`"${ilac.ad}" ilacını listeden silmek istediğinize emin misiniz?`)) return;
+    const onay = await ozelOnay(
+      `"${ilac.ad}" ilacını listeden silmek istediğinize emin misiniz?`,
+      "İlacı Sil",
+      "Sil",
+      true
+    );
+    if (!onay) return;
     ilaclar = ilaclar.filter((i) => i.id !== id);
     kaydet();
     renderAll();
@@ -601,16 +627,10 @@
     const filtrelenmis = ilaclar.filter((i) => {
       const aramaUyuyor =
         !arama ||
-        norm(i.ad).includes(arama) ||
-        norm(i.etkenMadde).includes(arama) ||
-        norm(i.barkod).includes(arama);
+        norm(i.ad).includes(arama);
 
       if (!aramaUyuyor) return false;
       if (filtre === "kritik") return i.toplamTablet <= kritikEsik;
-      if (filtre === "skt") {
-        const kod = sktDurumu(i.skt).kod;
-        return kod === "yakin" || kod === "gecmis";
-      }
       return true;
     });
 
@@ -619,35 +639,21 @@
     el.ilacTabloGovde.innerHTML = filtrelenmis
       .map((i) => {
         const stokKritik = i.toplamTablet <= kritikEsik;
-        const skt = sktDurumu(i.skt);
-        const sktBadgeClass =
-          skt.kod === "gecmis"
-            ? "badge-red"
-            : skt.kod === "yakin"
-            ? "badge-yellow"
-            : "badge-green";
 
         return `
           <tr>
             <td>
               <div class="med-name">${escapeHtml(i.ad)}</div>
-              <div class="med-sub">${escapeHtml(i.etkenMadde)}</div>
             </td>
-            <td>${escapeHtml(i.barkod || "-")}</td>
             <td>
               <strong>${i.toplamTablet}</strong> tablet
               ${stokKritik ? `<br /><span class="badge badge-red">Kritik Stok</span>` : ""}
             </td>
             <td>
               <div>Günde ${i.gunlukDoz}x</div>
-              <div class="med-sub">${escapeHtml((i.saatler || []).join(", "))}</div>
               ${i.not ? `<div class="med-sub">${escapeHtml(i.not)}</div>` : ""}
             </td>
             <td>${escapeHtml(i.acTok)}</td>
-            <td>
-              <div>${formatTarih(i.skt)}</div>
-              <span class="badge ${sktBadgeClass}">${escapeHtml(skt.etiket)}</span>
-            </td>
             <td>
               <div>İçilen: <strong>${i.icilenSayi || 0}</strong></div>
               <div class="med-sub">Son: ${escapeHtml(i.sonAlimZamani || "-")}</div>
@@ -710,21 +716,15 @@
       bitisIso = tarihToIso(tumTarihler[0]);
     }
 
-    if (bitisIso) {
-      el.skt.value = bitisIso;
-      doldurulanlar.push("SKT/Bitiş");
-    }
-
-    // 2. Sabah / Öğle / Akşam saatleri ve günlük doz
+    // 2. Sabah / Öğle / Akşam bilgisinden günlük doz tahmini
     const bulunanSaatler = [];
     if (/SABAH/.test(upper)) bulunanSaatler.push("08:00");
     if (/ÖĞLE|OGLE/.test(upper)) bulunanSaatler.push("13:00");
     if (/AKŞAM|AKSAM/.test(upper)) bulunanSaatler.push("20:00");
 
     if (bulunanSaatler.length > 0) {
-      el.saatler.value = bulunanSaatler.join(", ");
       el.gunlukDoz.value = bulunanSaatler.length;
-      doldurulanlar.push("Doz/Saat");
+      doldurulanlar.push("Günlük Doz");
     }
 
     // 3. Aç / Tok bilgisi
@@ -764,11 +764,9 @@
 
     if (eslesenRef) {
       el.ilacAd.value = eslesenRef.ad;
-      el.etkenMadde.value = eslesenRef.etkenMadde;
-      if (eslesenRef.barkod) el.barkod.value = eslesenRef.barkod;
       if (eslesenRef.toplamTablet) el.toplamTablet.value = eslesenRef.toplamTablet;
       if (eslesenRef.not) el.kullanimNot.value = eslesenRef.not;
-      doldurulanlar.push("İlaç Adı", "Etken Madde", "Tablet", "Barkod");
+      doldurulanlar.push("İlaç Adı", "Tablet");
     } else {
       // Veritabanında yoksa etiketten ilaç adını tahmin et (mg/mcg/gr içeren satır)
       const satirlar = hamMetin
@@ -854,14 +852,11 @@
     el.ilacForm.addEventListener("submit", ilacEkle);
     el.ilacAd.addEventListener("input", canliKontrolGuncelle);
     el.ilacAd.addEventListener("change", referansOtoDoldur);
-    el.barkod.addEventListener("input", canliKontrolGuncelle);
-    el.etkenMadde.addEventListener("input", canliKontrolGuncelle);
 
     el.btnFormTemizle.addEventListener("click", () => {
       el.ilacForm.reset();
       el.toplamTablet.value = 20;
       el.gunlukDoz.value = 1;
-      el.saatler.value = "08:00";
       el.canliKontrolKutusu.innerHTML = "";
     });
 
