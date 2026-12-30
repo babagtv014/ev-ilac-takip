@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
+  <title id="title">Ev İlaç Takip logosu</title>
+  <desc id="desc">Koyu yeşil zemin üzerinde beyaz ilaç kutusu ve artı işareti</desc>
+  <defs>
+    <linearGradient id="bg" x1="16" y1="8" x2="112" y2="120" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#22c55e"/>
+      <stop offset="1" stop-color="#15803d"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#070b09"/>
+  <rect x="12" y="12" width="104" height="104" rx="23" fill="url(#bg)"/>
+  <rect x="31" y="48" width="66" height="35" rx="17.5" fill="#f4fff8" transform="rotate(-42 64 65.5)"/>
+  <path d="M47.5 79.5 80.5 46.5" fill="none" stroke="#15803d" stroke-width="11" stroke-linecap="round"/>
+  <circle cx="64" cy="64" r="50" fill="none" stroke="#d8ffe5" stroke-opacity=".18" stroke-width="3"/>
+  <rect x="58" y="23" width="12" height="32" rx="6" fill="#f4fff8"/>
+  <rect x="48" y="33" width="32" height="12" rx="6" fill="#f4fff8"/>
+</svg>
