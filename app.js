@@ -5,7 +5,7 @@
   const STORAGE_KEY_THRESHOLD = "ev_ilac_takip_kritik_esik_v1";
   const STORAGE_KEY_DOSE_LOG = "ev_ilac_takip_doz_kaydi_v1";
   const STORAGE_KEY_THEME = "ev_ilac_takip_tema_v1";
-  const FIYAT_API_URL = ""; // Cloudflare Worker URL'nizi buraya yapıştırın (örn: https://ilac-fiyat.kullanici.workers.dev)
+  const FIYAT_API_URL = "https://fancy-recipe-6e7b.fknkolay.workers.dev";
 
   let referansIlaclar = [];
   let etkilesimKurallari = [];
