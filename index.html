@@ -115,6 +115,20 @@
                 <option value="Fark Etmez">Fark Etmez</option>
               </select>
             </div>
+            <div class="field">
+              <label for="ilacFiyat">Fiyat (₺)</label>
+              <input type="number" id="ilacFiyat" min="0" step="0.01" placeholder="Örn: 125.50" />
+            </div>
+            <div class="field">
+              <label for="ilacFotoInput">İlaç Fotoğrafı</label>
+              <div class="photo-input-row">
+                <label class="btn btn-secondary btn-sm ocr-btn" for="ilacFotoInput">Fotoğraf Seç</label>
+                <input type="file" id="ilacFotoInput" accept="image/*" hidden />
+                <span id="ilacFotoAd" class="hint">Seçilmedi</span>
+                <button type="button" class="btn btn-ghost btn-sm" id="ilacFotoTemizle" hidden>Kaldır</button>
+              </div>
+              <img id="ilacFotoOnizleme" class="form-photo-preview" alt="Seçilen ilaç fotoğrafı" hidden />
+            </div>
             <div class="field" style="grid-column: 1 / -1;">
               <label for="kullanimNot">Kullanım Rutini / Not</label>
               <input type="text" id="kullanimNot" placeholder="Örn: Sabah-akşam yemekten sonra bir bardak suyla çiğnemeden yutulur." />
@@ -160,6 +174,7 @@
           <thead>
             <tr>
               <th>İlaç</th>
+              <th>Fiyat</th>
               <th>Stok</th>
               <th>Doz</th>
               <th>Aç/Tok</th>
@@ -191,6 +206,26 @@
         <button type="button" class="btn btn-ghost" id="modalIptalBtn">Vazgeç</button>
         <button type="button" class="btn btn-primary" id="modalOnayBtn">Tamam</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Daha Fazla / İlaç Detay & Fotoğraf Penceresi -->
+  <div id="detayModal" class="modal-backdrop no-print" hidden>
+    <div class="modal-box modal-box-lg" role="dialog" aria-modal="true" aria-labelledby="detayBaslik">
+      <div class="detail-header">
+        <h3 id="detayBaslik" class="modal-title">İlaç Detayı</h3>
+        <button type="button" class="btn btn-ghost btn-sm" id="detayKapatBtn">Kapat</button>
+      </div>
+      <div class="detail-photo-wrap">
+        <img id="detayFoto" class="detail-photo" alt="İlaç fotoğrafı" hidden />
+        <div id="detayFotoBos" class="detail-photo-empty">Bu ilaç için henüz fotoğraf eklenmemiş.</div>
+      </div>
+      <div class="detail-photo-actions">
+        <label class="btn btn-secondary btn-sm ocr-btn" for="detayFotoInput">Fotoğraf Ekle / Değiştir</label>
+        <input type="file" id="detayFotoInput" accept="image/*" hidden />
+        <button type="button" class="btn btn-danger-ghost btn-sm" id="detayFotoSilBtn" hidden>Fotoğrafı Sil</button>
+      </div>
+      <div id="detayBilgiler" class="detail-grid"></div>
     </div>
   </div>
 

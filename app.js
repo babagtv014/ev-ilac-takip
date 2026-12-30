@@ -27,6 +27,11 @@
     toplamTablet: document.getElementById("toplamTablet"),
     gunlukDoz: document.getElementById("gunlukDoz"),
     acTok: document.getElementById("acTok"),
+    ilacFiyat: document.getElementById("ilacFiyat"),
+    ilacFotoInput: document.getElementById("ilacFotoInput"),
+    ilacFotoAd: document.getElementById("ilacFotoAd"),
+    ilacFotoTemizle: document.getElementById("ilacFotoTemizle"),
+    ilacFotoOnizleme: document.getElementById("ilacFotoOnizleme"),
     kullanimNot: document.getElementById("kullanimNot"),
     ilacOneriListesi: document.getElementById("ilacOneriListesi"),
     canliKontrolKutusu: document.getElementById("canliKontrolKutusu"),
@@ -49,8 +54,19 @@
     modalIptalBtn: document.getElementById("modalIptalBtn"),
     modalOnayBtn: document.getElementById("modalOnayBtn"),
     themeToggle: document.getElementById("themeToggle"),
-    themeToggleText: document.getElementById("themeToggleText")
+    themeToggleText: document.getElementById("themeToggleText"),
+    detayModal: document.getElementById("detayModal"),
+    detayBaslik: document.getElementById("detayBaslik"),
+    detayKapatBtn: document.getElementById("detayKapatBtn"),
+    detayFoto: document.getElementById("detayFoto"),
+    detayFotoBos: document.getElementById("detayFotoBos"),
+    detayFotoInput: document.getElementById("detayFotoInput"),
+    detayFotoSilBtn: document.getElementById("detayFotoSilBtn"),
+    detayBilgiler: document.getElementById("detayBilgiler")
   };
+
+  let secilenFotoDataUrl = "";
+  let aktifDetayId = null;
 
   let installPromptEvent = null;
 
@@ -181,6 +197,109 @@
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
+  }
+
+  function formatFiyat(fiyat) {
+    if (fiyat === null || fiyat === undefined || fiyat === "" || Number.isNaN(Number(fiyat))) {
+      return "-";
+    }
+    return Number(fiyat).toLocaleString("tr-TR", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    }) + " ₺";
+  }
+
+  function dosyayiDataUrlYap(file, maxBoyut = 800, kalite = 0.72) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Dosya okunamadı"));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => resolve(String(reader.result || ""));
+        img.onload = () => {
+          const oran = Math.min(1, maxBoyut / Math.max(img.width, img.height));
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.round(img.width * oran);
+          canvas.height = Math.round(img.height * oran);
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL("image/jpeg", kalite));
+        };
+        img.src = String(reader.result || "");
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function formFotoTemizle() {
+    secilenFotoDataUrl = "";
+    el.ilacFotoInput.value = "";
+    el.ilacFotoAd.textContent = "Seçilmedi";
+    el.ilacFotoTemizle.hidden = true;
+    el.ilacFotoOnizleme.hidden = true;
+    el.ilacFotoOnizleme.removeAttribute("src");
+  }
+
+  function detayModalAc(id) {
+    const ilac = ilaclar.find((i) => i.id === id);
+    if (!ilac) return;
+    aktifDetayId = id;
+    el.detayBaslik.textContent = ilac.ad;
+
+    if (ilac.foto) {
+      el.detayFoto.src = ilac.foto;
+      el.detayFoto.hidden = false;
+      el.detayFotoBos.hidden = true;
+      el.detayFotoSilBtn.hidden = false;
+    } else {
+      el.detayFoto.removeAttribute("src");
+      el.detayFoto.hidden = true;
+      el.detayFotoBos.hidden = false;
+      el.detayFotoSilBtn.hidden = true;
+    }
+
+    el.detayBilgiler.innerHTML = `
+      <div class="detail-item">
+        <div class="detail-label">Fiyat</div>
+        <div class="detail-val price-text">${escapeHtml(formatFiyat(ilac.fiyat))}</div>
+      </div>
+      <div class="detail-item">
+        <div class="detail-label">Kalan Stok</div>
+        <div class="detail-val">${ilac.toplamTablet} tablet</div>
+      </div>
+      <div class="detail-item">
+        <div class="detail-label">Günlük Doz</div>
+        <div class="detail-val">Günde ${ilac.gunlukDoz}x</div>
+      </div>
+      <div class="detail-item">
+        <div class="detail-label">Aç / Tok</div>
+        <div class="detail-val">${escapeHtml(ilac.acTok)}</div>
+      </div>
+      <div class="detail-item">
+        <div class="detail-label">Toplam İçilen</div>
+        <div class="detail-val">${ilac.icilenSayi || 0}</div>
+      </div>
+      <div class="detail-item">
+        <div class="detail-label">Son Alım</div>
+        <div class="detail-val">${escapeHtml(ilac.sonAlimZamani || "-")}</div>
+      </div>
+      ${
+        ilac.not
+          ? `<div class="detail-item detail-item-full">
+              <div class="detail-label">Kullanım Rutini / Not</div>
+              <div class="detail-val">${escapeHtml(ilac.not)}</div>
+            </div>`
+          : ""
+      }
+    `;
+
+    el.detayModal.hidden = false;
+  }
+
+  function detayModalKapat() {
+    el.detayModal.hidden = true;
+    aktifDetayId = null;
+    el.detayFotoInput.value = "";
   }
 
   // Veri Saklama / Yükleme
@@ -353,6 +472,8 @@
     const toplamTablet = Math.max(0, Number(el.toplamTablet.value) || 0);
     const gunlukDoz = Math.max(1, Number(el.gunlukDoz.value) || 1);
     const acTok = el.acTok.value;
+    const fiyatHam = el.ilacFiyat.value.trim();
+    const fiyat = fiyatHam === "" ? null : Math.max(0, Number(fiyatHam) || 0);
     const not = el.kullanimNot.value.trim();
 
     if (!ad) {
@@ -369,6 +490,8 @@
       gunlukDoz,
       saatler: ["08:00"],
       acTok,
+      fiyat,
+      foto: secilenFotoDataUrl || "",
       skt: "",
       not,
       icilenSayi: 0,
@@ -380,6 +503,7 @@
     el.ilacForm.reset();
     el.toplamTablet.value = 20;
     el.gunlukDoz.value = 1;
+    formFotoTemizle();
     el.canliKontrolKutusu.innerHTML = "";
     renderAll();
   }
@@ -646,6 +770,9 @@
               <div class="med-name">${escapeHtml(i.ad)}</div>
             </td>
             <td>
+              <span class="price-text">${escapeHtml(formatFiyat(i.fiyat))}</span>
+            </td>
+            <td>
               <strong>${i.toplamTablet}</strong> tablet
               ${stokKritik ? `<br /><span class="badge badge-red">Kritik Stok</span>` : ""}
             </td>
@@ -661,6 +788,7 @@
             <td class="no-print">
               <div class="action-cell">
                 <button type="button" class="btn btn-primary btn-sm" data-action="take" data-id="${escapeHtml(i.id)}" ${i.toplamTablet <= 0 ? "disabled" : ""}>İlacı Aldım</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-action="more" data-id="${escapeHtml(i.id)}">Daha Fazla</button>
                 <button type="button" class="btn btn-danger-ghost" data-action="delete" data-id="${escapeHtml(i.id)}">Sil</button>
               </div>
             </td>
@@ -857,7 +985,55 @@
       el.ilacForm.reset();
       el.toplamTablet.value = 20;
       el.gunlukDoz.value = 1;
+      formFotoTemizle();
       el.canliKontrolKutusu.innerHTML = "";
+    });
+
+    el.ilacFotoInput.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        secilenFotoDataUrl = await dosyayiDataUrlYap(file);
+        el.ilacFotoAd.textContent = file.name;
+        el.ilacFotoOnizleme.src = secilenFotoDataUrl;
+        el.ilacFotoOnizleme.hidden = false;
+        el.ilacFotoTemizle.hidden = false;
+      } catch {
+        formFotoTemizle();
+        ozelBilgi("Fotoğraf okunamadı.", "Hata");
+      }
+    });
+
+    el.ilacFotoTemizle.addEventListener("click", formFotoTemizle);
+
+    el.detayKapatBtn.addEventListener("click", detayModalKapat);
+    el.detayModal.addEventListener("click", (e) => {
+      if (e.target === el.detayModal) detayModalKapat();
+    });
+
+    el.detayFotoInput.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file || !aktifDetayId) return;
+      const ilac = ilaclar.find((i) => i.id === aktifDetayId);
+      if (!ilac) return;
+      try {
+        ilac.foto = await dosyayiDataUrlYap(file);
+        kaydet();
+        detayModalAc(aktifDetayId);
+      } catch {
+        ozelBilgi("Fotoğraf kaydedilemedi.", "Hata");
+      } finally {
+        el.detayFotoInput.value = "";
+      }
+    });
+
+    el.detayFotoSilBtn.addEventListener("click", () => {
+      if (!aktifDetayId) return;
+      const ilac = ilaclar.find((i) => i.id === aktifDetayId);
+      if (!ilac) return;
+      ilac.foto = "";
+      kaydet();
+      detayModalAc(aktifDetayId);
     });
 
     el.kritikEsikInput.addEventListener("change", () => {
@@ -888,6 +1064,7 @@
       const action = btn.dataset.action;
       const id = btn.dataset.id;
       if (action === "take") ilaciAldim(id);
+      if (action === "more") detayModalAc(id);
       if (action === "delete") ilacSil(id);
     });
 
