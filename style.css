@@ -5,6 +5,9 @@
   --border: #1e3328;
   --text: #e6f0ea;
   --muted: #8fa89a;
+  --header-bg: rgba(10, 16, 13, 0.92);
+  --table-header: #0a100d;
+  --shadow: 0 18px 50px rgba(0, 0, 0, 0.18);
   --green: #22c55e;
   --green-dark: #15803d;
   --green-soft: rgba(34, 197, 94, 0.14);
@@ -13,6 +16,25 @@
   --red: #ef4444;
   --red-soft: rgba(239, 68, 68, 0.15);
   --radius: 10px;
+}
+
+[data-theme="light"] {
+  --bg: #f3f7f4;
+  --surface: #ffffff;
+  --surface-2: #eef4f0;
+  --border: #d7e3da;
+  --text: #17231c;
+  --muted: #64766b;
+  --header-bg: rgba(255, 255, 255, 0.94);
+  --table-header: #edf4ef;
+  --shadow: 0 14px 38px rgba(31, 66, 45, 0.08);
+  --green: #16a34a;
+  --green-dark: #15803d;
+  --green-soft: rgba(22, 163, 74, 0.11);
+  --yellow: #ca8a04;
+  --yellow-soft: rgba(202, 138, 4, 0.11);
+  --red: #dc2626;
+  --red-soft: rgba(220, 38, 38, 0.09);
 }
 
 * {
@@ -24,9 +46,13 @@
 body {
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
   background-color: var(--bg);
+  background-image:
+    radial-gradient(circle at 15% 0%, var(--green-soft), transparent 28rem),
+    radial-gradient(circle at 100% 20%, rgba(34, 197, 94, 0.04), transparent 24rem);
   color: var(--text);
   line-height: 1.5;
   min-height: 100vh;
+  transition: background-color 0.22s ease, color 0.22s ease;
 }
 
 .app-header {
@@ -35,9 +61,13 @@ body {
   align-items: center;
   gap: 16px;
   padding: 18px 28px;
-  background: #0a100d;
+  background: var(--header-bg);
   border-bottom: 1px solid var(--border);
   flex-wrap: wrap;
+  backdrop-filter: blur(14px);
+  position: sticky;
+  top: 0;
+  z-index: 20;
 }
 
 .header-left {
@@ -71,6 +101,54 @@ body {
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+}
+
+.theme-toggle {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 7px 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.theme-toggle:hover {
+  border-color: var(--green);
+  transform: translateY(-1px);
+}
+
+.theme-icon {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.theme-icon-moon {
+  fill: currentColor;
+  stroke: none;
+}
+
+.theme-icon-sun {
+  display: none;
+}
+
+[data-theme="light"] .theme-icon-moon {
+  display: none;
+}
+
+[data-theme="light"] .theme-icon-sun {
+  display: block;
 }
 
 .threshold-control {
@@ -120,6 +198,13 @@ body {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  box-shadow: var(--shadow);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 20px 42px rgba(22, 163, 74, 0.10);
 }
 
 .stat-label {
@@ -157,19 +242,19 @@ body {
 .alert-danger {
   background: var(--red-soft);
   border-color: rgba(239, 68, 68, 0.45);
-  color: #fecaca;
+  color: var(--text);
 }
 
 .alert-warning {
   background: var(--yellow-soft);
   border-color: rgba(234, 179, 8, 0.45);
-  color: #fef08a;
+  color: var(--text);
 }
 
 .alert-info {
   background: var(--green-soft);
   border-color: rgba(34, 197, 94, 0.4);
-  color: #bbf7d0;
+  color: var(--text);
 }
 
 /* Ana Grid */
@@ -184,6 +269,7 @@ body {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 18px 20px;
+  box-shadow: var(--shadow);
 }
 
 .panel-header {
@@ -283,6 +369,15 @@ body {
   font-size: 0.9rem;
   outline: none;
   transition: border-color 0.15s ease;
+}
+
+[data-theme="light"] .field input,
+[data-theme="light"] .field select,
+[data-theme="light"] .list-controls input,
+[data-theme="light"] .list-controls select,
+[data-theme="light"] .ocr-preview,
+[data-theme="light"] .threshold-control input {
+  background: #f8fbf9;
 }
 
 .field input:focus,
@@ -455,7 +550,7 @@ body {
   text-transform: uppercase;
   letter-spacing: 0.4px;
   color: var(--muted);
-  background: #0a100d;
+  background: var(--table-header);
 }
 
 .med-name {

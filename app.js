@@ -4,6 +4,7 @@
   const STORAGE_KEY_MEDS = "ev_ilac_takip_ilaclar_v1";
   const STORAGE_KEY_THRESHOLD = "ev_ilac_takip_kritik_esik_v1";
   const STORAGE_KEY_DOSE_LOG = "ev_ilac_takip_doz_kaydi_v1";
+  const STORAGE_KEY_THEME = "ev_ilac_takip_tema_v1";
 
   let referansIlaclar = [];
   let etkilesimKurallari = [];
@@ -45,8 +46,34 @@
     etiketFotoInput: document.getElementById("etiketFotoInput"),
     etiketKameraInput: document.getElementById("etiketKameraInput"),
     ocrDurum: document.getElementById("ocrDurum"),
-    ocrMetinOnizleme: document.getElementById("ocrMetinOnizleme")
+    ocrMetinOnizleme: document.getElementById("ocrMetinOnizleme"),
+    themeToggle: document.getElementById("themeToggle"),
+    themeToggleText: document.getElementById("themeToggleText")
   };
+
+  function temaUygula(tema) {
+    const isLight = tema === "light";
+    document.documentElement.dataset.theme = isLight ? "light" : "dark";
+    if (el.themeToggle) {
+      el.themeToggle.setAttribute("aria-label", isLight ? "Koyu tema" : "Açık tema");
+      el.themeToggle.title = isLight ? "Koyu temaya geç" : "Açık temaya geç";
+      el.themeToggleText.textContent = isLight ? "Karanlık" : "Aydınlık";
+    }
+  }
+
+  function temaBaslat() {
+    let kayitliTema = localStorage.getItem(STORAGE_KEY_THEME);
+    if (!kayitliTema) {
+      kayitliTema = window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    }
+    temaUygula(kayitliTema);
+
+    el.themeToggle.addEventListener("click", () => {
+      const yeniTema = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+      localStorage.setItem(STORAGE_KEY_THEME, yeniTema);
+      temaUygula(yeniTema);
+    });
+  }
 
   function norm(str) {
     return (str || "").toString().trim().toLocaleLowerCase("tr-TR");
@@ -842,6 +869,7 @@
   }
 
   async function init() {
+    temaBaslat();
     yereldenYukle();
     bindEvents();
     await jsonVeritabaniniYukle();
