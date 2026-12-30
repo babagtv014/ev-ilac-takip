@@ -28,7 +28,10 @@
     gunlukDoz: document.getElementById("gunlukDoz"),
     acTok: document.getElementById("acTok"),
     ilacFiyat: document.getElementById("ilacFiyat"),
+    btnWebFiyatAra: document.getElementById("btnWebFiyatAra"),
     ilacFotoInput: document.getElementById("ilacFotoInput"),
+    btnWebFotoAra: document.getElementById("btnWebFotoAra"),
+    ilacFotoUrl: document.getElementById("ilacFotoUrl"),
     ilacFotoAd: document.getElementById("ilacFotoAd"),
     ilacFotoTemizle: document.getElementById("ilacFotoTemizle"),
     ilacFotoOnizleme: document.getElementById("ilacFotoOnizleme"),
@@ -234,6 +237,7 @@
   function formFotoTemizle() {
     secilenFotoDataUrl = "";
     el.ilacFotoInput.value = "";
+    el.ilacFotoUrl.value = "";
     el.ilacFotoAd.textContent = "Seçilmedi";
     el.ilacFotoTemizle.hidden = true;
     el.ilacFotoOnizleme.hidden = true;
@@ -1012,6 +1016,37 @@
     });
 
     el.ilacFotoTemizle.addEventListener("click", formFotoTemizle);
+
+    el.ilacFotoUrl.addEventListener("input", () => {
+      const url = el.ilacFotoUrl.value.trim();
+      if (!url) {
+        if (!el.ilacFotoInput.files?.length) formFotoTemizle();
+        return;
+      }
+      secilenFotoDataUrl = url;
+      el.ilacFotoAd.textContent = "Web linki";
+      el.ilacFotoOnizleme.src = url;
+      el.ilacFotoOnizleme.hidden = false;
+      el.ilacFotoTemizle.hidden = false;
+    });
+
+    el.btnWebFiyatAra.addEventListener("click", () => {
+      const ad = el.ilacAd.value.trim();
+      if (!ad) {
+        ozelBilgi("Önce ilaç adını yazın veya etiket fotoğrafı taratın.", "İlaç Adı Gerekli");
+        return;
+      }
+      window.open(`https://www.google.com/search?q=${encodeURIComponent(ad + " fiyat")}`, "_blank", "noopener");
+    });
+
+    el.btnWebFotoAra.addEventListener("click", () => {
+      const ad = el.ilacAd.value.trim();
+      if (!ad) {
+        ozelBilgi("Önce ilaç adını yazın veya etiket fotoğrafı taratın.", "İlaç Adı Gerekli");
+        return;
+      }
+      window.open(`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(ad + " kutu")}`, "_blank", "noopener");
+    });
 
     el.detayKapatBtn.addEventListener("click", detayModalKapat);
     el.detayModal.addEventListener("click", (e) => {
