@@ -5,6 +5,7 @@
   const STORAGE_KEY_THRESHOLD = "ev_ilac_takip_kritik_esik_v1";
   const STORAGE_KEY_DOSE_LOG = "ev_ilac_takip_doz_kaydi_v1";
   const STORAGE_KEY_THEME = "ev_ilac_takip_tema_v1";
+  const FIYAT_API_URL = ""; // Cloudflare Worker URL'nizi buraya yapıştırın (örn: https://ilac-fiyat.kullanici.workers.dev)
 
   let referansIlaclar = [];
   let etkilesimKurallari = [];
@@ -1188,11 +1189,29 @@
       el.ilacFotoTemizle.hidden = false;
     });
 
-    el.btnWebFiyatAra.addEventListener("click", () => {
+    el.btnWebFiyatAra.addEventListener("click", async () => {
       const ad = el.ilacAd.value.trim();
       if (!ad) {
-        ozelBilgi("Önce ilaç adını yazın veya etiket fotoğrafı taratın.", "İlaç Adı Gerekli");
+        ozelBilgi("Önce ilaç adını yazın veya etiket/barkod taratın.", "İlaç Adı Gerekli");
         return;
+      }
+      if (FIYAT_API_URL) {
+        el.btnWebFiyatAra.disabled = true;
+        el.btnWebFiyatAra.textContent = "Aranıyor...";
+        try {
+          const res = await fetch(`${FIYAT_API_URL}?q=${encodeURIComponent(ad)}`);
+          const data = await res.json();
+          if (data && data.fiyat) {
+            el.ilacFiyat.value = data.fiyat;
+            return;
+          }
+          ozelBilgi("Otomatik fiyat bulunamadı, Google araması açılıyor.", "Bilgi");
+        } catch {
+          ozelBilgi("Fiyat API'sine ulaşılamadı, Google araması açılıyor.", "Bağlantı Hatası");
+        } finally {
+          el.btnWebFiyatAra.disabled = false;
+          el.btnWebFiyatAra.textContent = "Web'de Ara";
+        }
       }
       window.open(`https://www.google.com/search?q=${encodeURIComponent(ad + " fiyat")}`, "_blank", "noopener");
     });
