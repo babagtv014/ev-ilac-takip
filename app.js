@@ -50,7 +50,11 @@
     etiketFotoInput: document.getElementById("etiketFotoInput"),
     etiketKameraInput: document.getElementById("etiketKameraInput"),
     barkodFotoInput: document.getElementById("barkodFotoInput"),
-    barkodKameraInput: document.getElementById("barkodKameraInput"),
+    btnCanliBarkod: document.getElementById("btnCanliBarkod"),
+    barkodKameraModal: document.getElementById("barkodKameraModal"),
+    barkodKameraKapatBtn: document.getElementById("barkodKameraKapatBtn"),
+    barkodVideo: document.getElementById("barkodVideo"),
+    barkodKameraDurum: document.getElementById("barkodKameraDurum"),
     ocrDurum: document.getElementById("ocrDurum"),
     ocrMetinOnizleme: document.getElementById("ocrMetinOnizleme"),
     ozelModal: document.getElementById("ozelModal"),
@@ -72,6 +76,7 @@
 
   let secilenFotoDataUrl = "";
   let aktifDetayId = null;
+  let canliBarkodReader = null;
 
   let installPromptEvent = null;
 
@@ -1070,7 +1075,72 @@
       el.ocrDurum.textContent = "Barkod okunurken bir hata oluştu.";
     } finally {
       el.barkodFotoInput.value = "";
-      el.barkodKameraInput.value = "";
+    }
+  }
+
+  function okunanBarkoduUygula(okunan) {
+    const ean = barkoddanEanCikar(okunan);
+    el.ocrDurum.hidden = false;
+    el.ocrDurum.classList.remove("error");
+    el.ocrMetinOnizleme.textContent = `Okunan Kod: ${okunan}${ean !== okunan ? ` (Barkod: ${ean})` : ""}`;
+    el.ocrMetinOnizleme.hidden = false;
+
+    const eslesenRef = referansIlaclar.find((r) => r.barkod && (norm(r.barkod) === norm(ean) || norm(r.barkod) === norm(okunan)));
+    if (eslesenRef) {
+      el.ilacAd.value = eslesenRef.ad;
+      if (eslesenRef.toplamTablet) el.toplamTablet.value = eslesenRef.toplamTablet;
+      if (eslesenRef.gunlukDoz) el.gunlukDoz.value = eslesenRef.gunlukDoz;
+      if (eslesenRef.acTok) el.acTok.value = eslesenRef.acTok;
+      if (eslesenRef.fiyat !== undefined && eslesenRef.fiyat !== null) el.ilacFiyat.value = eslesenRef.fiyat;
+      if (eslesenRef.not) el.kullanimNot.value = eslesenRef.not;
+      canliKontrolGuncelle();
+      el.ocrDurum.textContent = `Barkod eşleşti: "${eslesenRef.ad}" bilgileri forma dolduruldu.`;
+    } else {
+      el.ocrDurum.textContent = `Kod okundu (${ean}), ancak kayıtlı veritabanında bulunamadı. İlaç adını yazıp Web'de Ara ile kontrol edebilirsiniz.`;
+    }
+  }
+
+  function canliBarkodKapat() {
+    if (canliBarkodReader) {
+      try {
+        canliBarkodReader.reset();
+      } catch {
+        // yoksay
+      }
+      canliBarkodReader = null;
+    }
+    el.barkodKameraModal.hidden = true;
+  }
+
+  async function canliBarkodBaslat() {
+    if (typeof ZXing === "undefined" || !ZXing.BrowserMultiFormatReader) {
+      ozelBilgi("Barkod okuyucu kütüphanesi yüklenemedi. Sayfayı yenileyip tekrar deneyin.", "Hata");
+      return;
+    }
+
+    el.barkodKameraModal.hidden = false;
+    el.barkodKameraDurum.textContent = "Kamera açılıyor...";
+
+    try {
+      canliBarkodReader = new ZXing.BrowserMultiFormatReader();
+      el.barkodKameraDurum.textContent = "Kamerayı barkod veya karekoda tutun, otomatik okunacaktır...";
+      await canliBarkodReader.decodeFromConstraints(
+        { video: { facingMode: { ideal: "environment" } } },
+        el.barkodVideo,
+        (result) => {
+          if (result) {
+            const okunan = result.getText ? result.getText() : String(result.text || "");
+            if (okunan) {
+              canliBarkodKapat();
+              okunanBarkoduUygula(okunan);
+            }
+          }
+        }
+      );
+    } catch (err) {
+      console.error("Canlı kamera hatası:", err);
+      canliBarkodKapat();
+      ozelBilgi("Kameraya erişilemedi. Tarayıcı kamera iznini kontrol edin.", "Kamera Hatası");
     }
   }
 
@@ -1191,9 +1261,10 @@
       const file = e.target.files && e.target.files[0];
       if (file) barkodTara(file);
     });
-    el.barkodKameraInput.addEventListener("change", (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (file) barkodTara(file);
+    el.btnCanliBarkod.addEventListener("click", canliBarkodBaslat);
+    el.barkodKameraKapatBtn.addEventListener("click", canliBarkodKapat);
+    el.barkodKameraModal.addEventListener("click", (e) => {
+      if (e.target === el.barkodKameraModal) canliBarkodKapat();
     });
 
     el.ilacTabloGovde.addEventListener("click", (e) => {

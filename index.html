@@ -94,11 +94,10 @@
               <div class="hint">Kutu üzerindeki barkod veya karekodu okutun, ilaç otomatik dolsun.</div>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <label class="btn btn-secondary btn-sm ocr-btn" for="barkodFotoInput">Barkod Seç</label>
-              <label class="btn btn-primary btn-sm ocr-btn" for="barkodKameraInput">Barkod Çek</label>
+              <button type="button" class="btn btn-primary btn-sm" id="btnCanliBarkod">Canlı Kamera ile Tara</button>
+              <label class="btn btn-secondary btn-sm ocr-btn" for="barkodFotoInput">Galeriden Seç</label>
             </div>
             <input type="file" id="barkodFotoInput" accept="image/*" hidden />
-            <input type="file" id="barkodKameraInput" accept="image/*" capture="environment" hidden />
           </div>
           <div id="ocrDurum" class="ocr-status" hidden></div>
           <pre id="ocrMetinOnizleme" class="ocr-preview" hidden></pre>
@@ -243,6 +242,20 @@
         <button type="button" class="btn btn-danger-ghost btn-sm" id="detayFotoSilBtn" hidden>Fotoğrafı Sil</button>
       </div>
       <div id="detayBilgiler" class="detail-grid"></div>
+    </div>
+  </div>
+
+  <!-- Canlı Barkod / QR Kamera Penceresi -->
+  <div id="barkodKameraModal" class="modal-backdrop no-print" hidden>
+    <div class="modal-box modal-box-lg" role="dialog" aria-modal="true" aria-labelledby="barkodKameraBaslik">
+      <div class="detail-header">
+        <h3 id="barkodKameraBaslik" class="modal-title">Canlı Barkod / QR Tarama</h3>
+        <button type="button" class="btn btn-ghost btn-sm" id="barkodKameraKapatBtn">Kapat</button>
+      </div>
+      <div class="detail-photo-wrap" style="padding:0;">
+        <video id="barkodVideo" playsinline muted style="width:100%; max-height:320px; border-radius:8px; object-fit:cover;"></video>
+      </div>
+      <p id="barkodKameraDurum" class="hint" style="text-align:center;">Kamerayı barkod veya karekoda tutun, otomatik okunacaktır...</p>
     </div>
   </div>
 
