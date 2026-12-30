@@ -1,0 +1,358 @@
+{
+  "ilaclar": [
+    {
+      "id": "ilc-001",
+      "ad": "Parol 500 mg",
+      "etkenMadde": "Parasetamol",
+      "kategori": "Ağrı Kesici / Ateş Düşürücü",
+      "toplamTablet": 20,
+      "gunlukDoz": 2,
+      "saatler": ["08:00", "20:00"],
+      "acTok": "Tok",
+      "skt": "2027-06-15",
+      "barkod": "8699525010018",
+      "not": "Baş ağrısı ve ateş durumunda kullanılır."
+    },
+    {
+      "id": "ilc-002",
+      "ad": "Minoset 500 mg",
+      "etkenMadde": "Parasetamol",
+      "kategori": "Ağrı Kesici / Ateş Düşürücü",
+      "toplamTablet": 4,
+      "gunlukDoz": 2,
+      "saatler": ["09:00", "21:00"],
+      "acTok": "Tok",
+      "skt": "2027-01-18",
+      "barkod": "8699546010025",
+      "not": "Parasetamol içerir, diğer parasetamol ilaçlarıyla birlikte alınmamalıdır."
+    },
+    {
+      "id": "ilc-003",
+      "ad": "Majezik 100 mg",
+      "etkenMadde": "Flurbiprofen",
+      "kategori": "Antiinflamatuar (NSAİİ)",
+      "toplamTablet": 15,
+      "gunlukDoz": 2,
+      "saatler": ["08:30", "20:30"],
+      "acTok": "Tok",
+      "skt": "2027-09-30",
+      "barkod": "8699525010032",
+      "not": "Mide hassasiyetine karşı tok karnına alınmalıdır."
+    },
+    {
+      "id": "ilc-004",
+      "ad": "Arveles 25 mg",
+      "etkenMadde": "Deksketoprofen",
+      "kategori": "Antiinflamatuar (NSAİİ)",
+      "toplamTablet": 5,
+      "gunlukDoz": 1,
+      "saatler": ["12:00"],
+      "acTok": "Tok",
+      "skt": "2026-12-20",
+      "barkod": "8699832010041",
+      "not": "Akut ağrılarda kısa süreli kullanım."
+    },
+    {
+      "id": "ilc-005",
+      "ad": "Nurofen 400 mg",
+      "etkenMadde": "İbuprofen",
+      "kategori": "Antiinflamatuar (NSAİİ)",
+      "toplamTablet": 12,
+      "gunlukDoz": 2,
+      "saatler": ["10:00", "22:00"],
+      "acTok": "Tok",
+      "skt": "2027-04-10",
+      "barkod": "8699587010058",
+      "not": "Diğer NSAİİ ilaçlarla aynı anda kullanılmamalıdır."
+    },
+    {
+      "id": "ilc-006",
+      "ad": "Coraspin 100 mg",
+      "etkenMadde": "Asetilsalisilik Asit",
+      "kategori": "Kan Sulandırıcı",
+      "toplamTablet": 28,
+      "gunlukDoz": 1,
+      "saatler": ["08:00"],
+      "acTok": "Tok",
+      "skt": "2027-11-25",
+      "barkod": "8699546010063",
+      "not": "Her gün aynı saatte alınmalıdır."
+    },
+    {
+      "id": "ilc-007",
+      "ad": "Ecopirin Pro 100 mg",
+      "etkenMadde": "Asetilsalisilik Asit",
+      "kategori": "Kan Sulandırıcı",
+      "toplamTablet": 10,
+      "gunlukDoz": 1,
+      "saatler": ["08:00"],
+      "acTok": "Tok",
+      "skt": "2027-01-12",
+      "barkod": "8699514010070",
+      "not": "Mide koruyucu kaplamalı tablet."
+    },
+    {
+      "id": "ilc-008",
+      "ad": "Nexium 40 mg",
+      "etkenMadde": "Esomeprazol",
+      "kategori": "Mide Koruyucu (PPI)",
+      "toplamTablet": 14,
+      "gunlukDoz": 1,
+      "saatler": ["07:30"],
+      "acTok": "Aç",
+      "skt": "2028-02-28",
+      "barkod": "8699786010087",
+      "not": "Kahvaltıdan 30 dakika önce alınmalıdır."
+    },
+    {
+      "id": "ilc-009",
+      "ad": "Augmentin 1000 mg",
+      "etkenMadde": "Amoksisilin / Klavulanik Asit",
+      "kategori": "Antibiyotik",
+      "toplamTablet": 8,
+      "gunlukDoz": 2,
+      "saatler": ["09:00", "21:00"],
+      "acTok": "Tok",
+      "skt": "2027-03-15",
+      "barkod": "8699522010094",
+      "not": "Kutu bitene kadar düzenli saatlerde kullanılmalıdır."
+    },
+    {
+      "id": "ilc-010",
+      "ad": "Euthyrox 50 mcg",
+      "etkenMadde": "Levotiroksin Sodyum",
+      "kategori": "Tiroid Hormonu",
+      "toplamTablet": 3,
+      "gunlukDoz": 1,
+      "saatler": ["07:00"],
+      "acTok": "Aç",
+      "skt": "2027-08-20",
+      "barkod": "8699548010101",
+      "not": "Sabah aç karnına, kahvaltıdan en az 30 dk önce alınır."
+    },
+    {
+      "id": "ilc-011",
+      "ad": "Bi-Profenid 100 mg",
+      "etkenMadde": "Ketoprofen",
+      "kategori": "Ağrı Kesici / Antiinflamatuar (NSAİİ)",
+      "toplamTablet": 20,
+      "gunlukDoz": 2,
+      "saatler": ["08:00", "20:00"],
+      "acTok": "Tok",
+      "skt": "2025-10-04",
+      "barkod": "8699809018631",
+      "not": "Sabah-akşam yemekten hemen sonra 1 bardak suyla çiğnemeden yutulur. (Mersincik Eczanesi / 551 099 42 43)"
+    },
+    {
+      "id": "ilc-012",
+      "ad": "Aferin Forte 650/4/10 mg",
+      "etkenMadde": "Parasetamol / Klorfeniramin / Psödoefedrin",
+      "kategori": "Soğuk Algınlığı",
+      "toplamTablet": 30,
+      "gunlukDoz": 3,
+      "saatler": ["08:00", "14:00", "20:00"],
+      "acTok": "Tok",
+      "skt": "2027-07-01",
+      "barkod": "8699525010124",
+      "not": "Parasetamol içerir; Parol/Minoset ile birlikte alınmamalıdır."
+    },
+    {
+      "id": "ilc-013",
+      "ad": "Tylol Hot Poşet",
+      "etkenMadde": "Parasetamol / Klorfeniramin / Psödoefedrin",
+      "kategori": "Soğuk Algınlığı",
+      "toplamTablet": 12,
+      "gunlukDoz": 3,
+      "saatler": ["09:00", "15:00", "21:00"],
+      "acTok": "Tok",
+      "skt": "2027-05-15",
+      "barkod": "8699514010131",
+      "not": "Sıcak suda eritilerek içilir."
+    },
+    {
+      "id": "ilc-014",
+      "ad": "Voltaren SR 75 mg",
+      "etkenMadde": "Diklofenak Sodyum",
+      "kategori": "Ağrı Kesici / Antiinflamatuar (NSAİİ)",
+      "toplamTablet": 20,
+      "gunlukDoz": 2,
+      "saatler": ["08:00", "20:00"],
+      "acTok": "Tok",
+      "skt": "2027-10-10",
+      "barkod": "8699504010148",
+      "not": "Diğer NSAİİ ilaçlarla aynı anda kullanılmamalıdır."
+    },
+    {
+      "id": "ilc-015",
+      "ad": "Apranax Fort 550 mg",
+      "etkenMadde": "Naproksen Sodyum",
+      "kategori": "Ağrı Kesici / Antiinflamatuar (NSAİİ)",
+      "toplamTablet": 20,
+      "gunlukDoz": 2,
+      "saatler": ["08:00", "20:00"],
+      "acTok": "Tok",
+      "skt": "2027-08-18",
+      "barkod": "8699514010155",
+      "not": "Tok karnına bol su ile alınmalıdır."
+    },
+    {
+      "id": "ilc-016",
+      "ad": "Muscoril 4 mg",
+      "etkenMadde": "Tiyokolşikosid",
+      "kategori": "Kas Gevşetici",
+      "toplamTablet": 20,
+      "gunlukDoz": 2,
+      "saatler": ["09:00", "21:00"],
+      "acTok": "Tok",
+      "skt": "2027-06-22",
+      "barkod": "8699809010165",
+      "not": "Yemeklerden sonra alınmalıdır."
+    },
+    {
+      "id": "ilc-017",
+      "ad": "Lansor 30 mg",
+      "etkenMadde": "Lansoprazol",
+      "kategori": "Mide Koruyucu (PPI)",
+      "toplamTablet": 28,
+      "gunlukDoz": 1,
+      "saatler": ["07:30"],
+      "acTok": "Aç",
+      "skt": "2027-12-01",
+      "barkod": "8699546010179",
+      "not": "Sabah kahvaltıdan önce aç karnına alınır."
+    },
+    {
+      "id": "ilc-018",
+      "ad": "Pantpas 40 mg",
+      "etkenMadde": "Pantoprazol",
+      "kategori": "Mide Koruyucu (PPI)",
+      "toplamTablet": 28,
+      "gunlukDoz": 1,
+      "saatler": ["07:30"],
+      "acTok": "Aç",
+      "skt": "2028-01-15",
+      "barkod": "8699508010186",
+      "not": "Sabah aç karnına bütün olarak yutulur."
+    },
+    {
+      "id": "ilc-019",
+      "ad": "Zyrtec 10 mg",
+      "etkenMadde": "Setirizin",
+      "kategori": "Alerji (Antihistaminik)",
+      "toplamTablet": 20,
+      "gunlukDoz": 1,
+      "saatler": ["21:00"],
+      "acTok": "Fark Etmez",
+      "skt": "2027-09-05",
+      "barkod": "8699559010193",
+      "not": "Uyku hali yapabileceğinden akşam alınması tercih edilir."
+    },
+    {
+      "id": "ilc-020",
+      "ad": "Deloday 5 mg",
+      "etkenMadde": "Desloratadin",
+      "kategori": "Alerji (Antihistaminik)",
+      "toplamTablet": 20,
+      "gunlukDoz": 1,
+      "saatler": ["09:00"],
+      "acTok": "Fark Etmez",
+      "skt": "2027-11-11",
+      "barkod": "8699548010200",
+      "not": "Mevsimsel alerji belirtilerinde günde 1 kez."
+    },
+    {
+      "id": "ilc-021",
+      "ad": "B12 Dodex / Benexol B12",
+      "etkenMadde": "Siyanokobalamin (B12) / B Kompleks",
+      "kategori": "Vitamin / Takviye",
+      "toplamTablet": 50,
+      "gunlukDoz": 1,
+      "saatler": ["10:00"],
+      "acTok": "Tok",
+      "skt": "2028-03-30",
+      "barkod": "8699546010216",
+      "not": "Günde 1 tablet bol su ile alınır."
+    },
+    {
+      "id": "ilc-022",
+      "ad": "Magnezinc",
+      "etkenMadde": "Magnezyum / Çinko",
+      "kategori": "Vitamin / Mineral",
+      "toplamTablet": 40,
+      "gunlukDoz": 1,
+      "saatler": ["20:00"],
+      "acTok": "Tok",
+      "skt": "2028-04-20",
+      "barkod": "8699546010223",
+      "not": "Antibiyotik ve tiroid ilaçlarından en az 2-4 saat ayrı alınmalıdır."
+    }
+  ],
+  "etkilesimler": [
+    {
+      "etken1": "Asetilsalisilik Asit",
+      "etken2": "İbuprofen",
+      "seviye": "yuksek",
+      "mesaj": "Asetilsalisilik Asit ile İbuprofen birlikte kullanıldığında mide kanaması riski artabilir ve kan sulandırıcı etki azalabilir."
+    },
+    {
+      "etken1": "Asetilsalisilik Asit",
+      "etken2": "Flurbiprofen",
+      "seviye": "yuksek",
+      "mesaj": "Asetilsalisilik Asit ile Flurbiprofen (NSAİİ) birlikte mide tahrişi ve kanama riskini yükseltir."
+    },
+    {
+      "etken1": "Asetilsalisilik Asit",
+      "etken2": "Deksketoprofen",
+      "seviye": "yuksek",
+      "mesaj": "Asetilsalisilik Asit ile Deksketoprofen birlikte kullanımı gastrointestinal kanama riskini artırır."
+    },
+    {
+      "etken1": "İbuprofen",
+      "etken2": "Flurbiprofen",
+      "seviye": "yuksek",
+      "mesaj": "İki farklı NSAİİ (İbuprofen ve Flurbiprofen) aynı anda kullanılmamalıdır."
+    },
+    {
+      "etken1": "İbuprofen",
+      "etken2": "Deksketoprofen",
+      "seviye": "yuksek",
+      "mesaj": "İki farklı NSAİİ (İbuprofen ve Deksketoprofen) birlikte alındığında yan etki riski artar."
+    },
+    {
+      "etken1": "Flurbiprofen",
+      "etken2": "Deksketoprofen",
+      "seviye": "yuksek",
+      "mesaj": "İki farklı NSAİİ (Flurbiprofen ve Deksketoprofen) aynı anda kullanılmamalıdır."
+    },
+    {
+      "etken1": "Esomeprazol",
+      "etken2": "Levotiroksin Sodyum",
+      "seviye": "orta",
+      "mesaj": "Esomeprazol, Levotiroksin emilimini azaltabilir; en az 4 saat ara ile alınması önerilir."
+    },
+    {
+      "etken1": "Ketoprofen",
+      "etken2": "Asetilsalisilik Asit",
+      "seviye": "yuksek",
+      "mesaj": "Ketoprofen ile Asetilsalisilik Asit birlikte mide tahrişi ve kanama riskini artırır."
+    },
+    {
+      "etken1": "Ketoprofen",
+      "etken2": "İbuprofen",
+      "seviye": "yuksek",
+      "mesaj": "İki farklı NSAİİ (Ketoprofen ve İbuprofen) aynı anda kullanılmamalıdır."
+    },
+    {
+      "etken1": "Ketoprofen",
+      "etken2": "Flurbiprofen",
+      "seviye": "yuksek",
+      "mesaj": "İki farklı NSAİİ (Ketoprofen ve Flurbiprofen) aynı anda kullanılmamalıdır."
+    },
+    {
+      "etken1": "Ketoprofen",
+      "etken2": "Deksketoprofen",
+      "seviye": "yuksek",
+      "mesaj": "İki farklı NSAİİ (Ketoprofen ve Deksketoprofen) aynı anda kullanılmamalıdır."
+    }
+  ]
+}

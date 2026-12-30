@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#070b09" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Ev İlaç ve Reçete Takip Sistemi</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-left">
+      <div class="brand-mark">+</div>
+      <div>
+        <h1>Ev İlaç ve Reçete Takip</h1>
+        <p class="subtitle">Çevrimdışı • Yerel Veri • Kural Tabanlı Kontrol</p>
+      </div>
+    </div>
+    <div class="header-actions no-print">
+      <label class="threshold-control" title="Kritik stok uyarı sınırı">
+        <span>Kritik Sınır:</span>
+        <input type="number" id="kritikEsikInput" min="1" max="50" value="5" />
+      </label>
+      <button type="button" class="btn btn-secondary" id="btnOrnekYukle">Örnekleri Yükle</button>
+      <button type="button" class="btn btn-primary" id="btnRaporYazdir">Yazdır / PDF</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Özet Kartlar -->
+    <section class="stats-grid" aria-label="Genel özet">
+      <div class="stat-card">
+        <span class="stat-label">Kayıtlı İlaç</span>
+        <strong class="stat-value" id="statToplamIlac">0</strong>
+      </div>
+      <div class="stat-card stat-warning">
+        <span class="stat-label">Kritik Stok</span>
+        <strong class="stat-value" id="statKritikStok">0</strong>
+      </div>
+      <div class="stat-card stat-danger">
+        <span class="stat-label">SKT Uyarısı</span>
+        <strong class="stat-value" id="statSktUyari">0</strong>
+      </div>
+      <div class="stat-card stat-accent">
+        <span class="stat-label">Bugün Kalan Doz</span>
+        <strong class="stat-value" id="statKalanDoz">0</strong>
+      </div>
+    </section>
+
+    <!-- Uyarı Şeridi -->
+    <section id="genelUyarilar" class="alerts-stack no-print" aria-live="polite"></section>
+
+    <!-- Ana Grid: Sol Form + Sağ Hatırlatıcı -->
+    <div class="main-grid no-print">
+      <!-- İlaç Ekleme / Reçete Formu -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Yeni İlaç / Reçete Ekle</h2>
+          <span class="hint">Veriler tarayıcıda saklanır</span>
+        </div>
+
+        <div class="ocr-box">
+          <div class="ocr-row">
+            <div>
+              <strong>Etiket Fotoğrafı Tara (OCR)</strong>
+              <div class="hint">Eczane etiketini seçin, bilgiler forma otomatik dolsun.</div>
+            </div>
+            <label class="btn btn-secondary btn-sm ocr-btn" for="etiketFotoInput">Fotoğraf Seç</label>
+            <input type="file" id="etiketFotoInput" accept="image/*" capture="environment" hidden />
+          </div>
+          <div id="ocrDurum" class="ocr-status" hidden></div>
+          <pre id="ocrMetinOnizleme" class="ocr-preview" hidden></pre>
+        </div>
+
+        <form id="ilacForm" autocomplete="off">
+          <div class="form-grid">
+            <div class="field">
+              <label for="ilacAd">İlaç Adı *</label>
+              <input type="text" id="ilacAd" list="ilacOneriListesi" placeholder="Örn: Parol 500 mg" required />
+              <datalist id="ilacOneriListesi"></datalist>
+            </div>
+            <div class="field">
+              <label for="etkenMadde">Etken Madde</label>
+              <input type="text" id="etkenMadde" placeholder="Örn: Parasetamol (opsiyonel)" />
+            </div>
+            <div class="field">
+              <label for="barkod">Barkod / Kod</label>
+              <input type="text" id="barkod" placeholder="Örn: 8699525010018" />
+            </div>
+            <div class="field">
+              <label for="toplamTablet">Toplam Tablet *</label>
+              <input type="number" id="toplamTablet" min="0" value="20" required />
+            </div>
+            <div class="field">
+              <label for="gunlukDoz">Günlük Doz *</label>
+              <input type="number" id="gunlukDoz" min="1" max="12" value="1" required />
+            </div>
+            <div class="field">
+              <label for="saatler">Saatler (virgülle) *</label>
+              <input type="text" id="saatler" placeholder="Örn: 08:00, 20:00" value="08:00" required />
+            </div>
+            <div class="field">
+              <label for="acTok">Aç / Tok Bilgisi *</label>
+              <select id="acTok" required>
+                <option value="Tok">Tok</option>
+                <option value="Aç">Aç</option>
+                <option value="Fark Etmez">Fark Etmez</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="skt">Son Kullanma Tarihi (SKT)</label>
+              <input type="date" id="skt" />
+            </div>
+            <div class="field" style="grid-column: 1 / -1;">
+              <label for="kullanimNot">Kullanım Rutini / Not</label>
+              <input type="text" id="kullanimNot" placeholder="Örn: Sabah-akşam yemekten sonra bir bardak suyla çiğnemeden yutulur." />
+            </div>
+          </div>
+
+          <!-- Canlı Stok ve Etkileşim Uyarıları -->
+          <div id="canliKontrolKutusu" class="live-checks" aria-live="polite"></div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">İlacı Kaydet</button>
+            <button type="button" class="btn btn-ghost" id="btnFormTemizle">Temizle</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Günlük Saat Hatırlatıcı -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Bugünün Doz Hatırlatıcısı</h2>
+          <span class="hint" id="bugunTarihMetin"></span>
+        </div>
+        <div id="hatirlaticiListesi" class="reminder-list"></div>
+      </section>
+    </div>
+
+    <!-- İlaç Listesi -->
+    <section class="panel list-panel">
+      <div class="panel-header">
+        <h2>Evdeki İlaçlar</h2>
+        <div class="list-controls no-print">
+          <input type="search" id="aramaInput" placeholder="Ad, etken madde veya barkod ara..." />
+          <select id="filtreSelect">
+            <option value="tumu">Tümü</option>
+            <option value="kritik">Kritik Stok</option>
+            <option value="skt">SKT Yaklaşan / Geçmiş</option>
+          </select>
+          <button type="button" class="btn btn-danger-ghost" id="btnTumunuSil">Tümünü Kaldır</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="med-table">
+          <thead>
+            <tr>
+              <th>İlaç &amp; Etken Madde</th>
+              <th>Barkod</th>
+              <th>Stok</th>
+              <th>Doz &amp; Saatler</th>
+              <th>Aç/Tok</th>
+              <th>SKT</th>
+              <th>Kullanım Kaydı</th>
+              <th class="no-print">İşlem</th>
+            </tr>
+          </thead>
+          <tbody id="ilacTabloGovde"></tbody>
+        </table>
+      </div>
+      <div id="bosListeMesaj" class="empty-state" hidden>
+        Henüz kayıtlı ilaç yok. Yukarıdaki formdan ekleyebilir veya <strong>Örnekleri Yükle</strong> butonunu kullanabilirsiniz.
+      </div>
+    </section>
+
+    <!-- Yazdırma Alt Bilgisi -->
+    <footer class="print-only print-footer">
+      <p>Ev İlaç ve Reçete Takip Sistemi • Rapor Tarihi: <span id="raporTarihi"></span></p>
+      <p>Bu rapor bilgilendirme amaçlıdır. İlaç kullanımı ve etkileşimler için doktorunuza veya eczacınıza danışınız.</p>
+    </footer>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
