@@ -78,8 +78,14 @@
   let secilenFotoDataUrl = "";
   let aktifDetayId = null;
   let canliBarkodReader = null;
-
   let installPromptEvent = null;
+
+  // Mobil Cihazlar İçin Titreşim Motoru (iOS Safari'de hata vermez, sessizce geçer)
+  function tetikleTitresem(sure = 80) {
+    if ("vibrate" in navigator) {
+      navigator.vibrate(sure);
+    }
+  }
 
   function temaUygula(tema) {
     const isLight = tema === "light";
@@ -98,11 +104,74 @@
     }
     temaUygula(kayitliTema);
 
-    el.themeToggle.addEventListener("click", () => {
-      const yeniTema = document.documentElement.dataset.theme === "light" ? "dark" : "light";
-      localStorage.setItem(STORAGE_KEY_THEME, yeniTema);
-      temaUygula(yeniTema);
+    if (el.themeToggle) {
+      el.themeToggle.addEventListener("click", () => {
+        tetikleTitresem(50);
+        const yeniTema = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+        localStorage.setItem(STORAGE_KEY_THEME, yeniTema);
+        temaUygula(yeniTema);
+      });
+    }
+  }
+
+  // Bilgisayar ve Telefon Arası Yedekleme / Paylaşım Eklentisi
+  function senkronizasyonAraclariniEkle() {
+    const container = document.querySelector(".header-actions") || document.body;
+    
+    // Verileri İndir (JSON olarak Kaydet)
+    const btnDisaAktar = document.createElement("button");
+    btnDisaAktar.type = "button";
+    btnDisaAktar.className = "btn btn-secondary btn-sm";
+    btnDisaAktar.innerHTML = "💾 Veriyi Yedekle";
+    btnDisaAktar.style.marginRight = "8px";
+    btnDisaAktar.addEventListener("click", () => {
+      tetikleTitresem(100);
+      const dataStr = JSON.stringify({ ilaclar, dozDurumu, kritikEsik });
+      const dataUri = "data:application/json;charset=utf-8," + encodeURIComponent(dataStr);
+      
+      const exportFileDefaultName = `ilac_takip_yedek_${bugunKey()}.json`;
+      const linkElement = document.createElement("a");
+      linkElement.setAttribute("href", dataUri);
+      linkElement.setAttribute("download", exportFileDefaultName);
+      linkElement.click();
     });
+
+    // Verileri Yükle (JSON'dan Geri Yükle)
+    const btnIceAktar = document.createElement("button");
+    btnIceAktar.type = "button";
+    btnIceAktar.className = "btn btn-secondary btn-sm";
+    btnIceAktar.innerHTML = "📂 Yedek Yükle";
+    btnIceAktar.addEventListener("click", () => {
+      tetikleTitresem(100);
+      const dosyaSecici = document.createElement("input");
+      dosyaSecici.type = "file";
+      dosyaSecici.accept = ".json";
+      dosyaSecici.onchange = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async (evt) => {
+          try {
+            const data = JSON.parse(evt.target.result);
+            if (data.ilaclar) {
+              ilaclar = data.ilaclar;
+              dozDurumu = data.dozDurumu || {};
+              kritikEsik = data.kritikEsik || 5;
+              kaydet();
+              renderAll();
+              await ozelBilgi("Verileriniz başarıyla başka cihazdan aktarıldı!", "Başarılı");
+            }
+          } catch {
+            ozelBilgi("Geçersiz yedek dosyası seçtiniz.", "Hata");
+          }
+        };
+        reader.readAsText(file);
+      };
+      dosyaSecici.click();
+    });
+
+    container.appendChild(btnDisaAktar);
+    container.appendChild(btnIceAktar);
   }
 
   function mobilKurulumBaslat() {
@@ -111,7 +180,7 @@
     buton.id = "mobileInstall";
     buton.className = "mobile-install";
     buton.textContent = "Telefonuma Yükle";
-    buton.hidden = true;
+    buton.hidden = false;
     document.querySelector(".header-actions")?.appendChild(buton);
 
     window.addEventListener("beforeinstallprompt", (event) => {
@@ -147,6 +216,12 @@
     return (str || "").toString().trim().toLocaleLowerCase("tr-TR");
   }
 
+  function ilacFiyatDefault(ad) {
+    const nAd = norm(ad);
+    const ref = referansIlaclar.find((i) => norm(i.ad) === nAd);
+    return ref && ref.fiyat !== undefined && ref.fiyat !== null ? ref.fiyat : null;
+  }
+
   function bugunKey() {
     const d = new Date();
     const y = d.getFullYear();
@@ -178,11 +253,20 @@
     return `${h}:${m}`;
   }
 
-  function parseSaatler(raw) {
-    return (raw || "")
-      .split(",")
-      .map((s) => s.trim())
-      .filter((s) => saatToDakika(s) !== null);
+  // Günde Kaç Kez İçileceğine Göre Otomatik Saat Üreten Algoritma
+  function dozSayisinaGoreSaatUret(dozSayisi) {
+    const sayi = Number(dozSayisi) || 1;
+    if (sayi === 1) return ["09:00"];
+    if (sayi === 2) return ["09:00", "21:00"];
+    if (sayi === 3) return ["09:00", "15:00", "21:00"];
+    if (sayi === 4) return ["08:00", "13:00", "18:00", "23:00"];
+    
+    const saatler = [];
+    const aralik = Math.floor(16 / (sayi - 1));
+    for (let i = 0; i < sayi; i++) {
+      saatler.push(dakikaToSaat(480 + (i * aralik * 60)));
+    }
+    return saatler;
   }
 
   function sktDurumu(sktStr) {
@@ -314,7 +398,6 @@
     el.detayFotoInput.value = "";
   }
 
-  // Veri Saklama / Yükleme
   function kaydet() {
     localStorage.setItem(STORAGE_KEY_MEDS, JSON.stringify(ilaclar));
     localStorage.setItem(STORAGE_KEY_THRESHOLD, String(kritikEsik));
@@ -349,12 +432,11 @@
       referansIlaclar = Array.isArray(veri.ilaclar) ? veri.ilaclar : [];
       etkilesimKurallari = Array.isArray(veri.etkilesimler) ? veri.etkilesimler : [];
     } catch (err) {
-      console.warn("ilaclar.json yüklenemedi (Live Server kullanmanız önerilir):", err);
+      console.warn("ilaclar.json yüklenemedi:", err);
       referansIlaclar = [];
       etkilesimKurallari = [];
     }
 
-    // Datalist önerilerini doldur
     el.ilacOneriListesi.innerHTML = referansIlaclar
       .map((i) => `<option value="${escapeHtml(i.ad)}">${escapeHtml(i.etkenMadde)}</option>`)
       .join("");
@@ -399,7 +481,6 @@
     }
   }
 
-  // Kural Tabanlı Stok & Etken Madde Etkileşimi Kontrolü
   function stokEslesmesiBul(ad, barkod) {
     const nAd = norm(ad);
     const nBarkod = norm(barkod);
@@ -412,43 +493,6 @@
           (nAd && norm(i.ad) === nAd)
       ) || null
     );
-  }
-
-  function etkilesimleriBul(yeniEtkenMadde) {
-    const nYeni = norm(yeniEtkenMadde);
-    if (!nYeni) return [];
-
-    const uyarilar = [];
-    for (const mevcut of ilaclar) {
-      const nMevcut = norm(mevcut.etkenMadde);
-      if (!nMevcut) continue;
-
-      // Kural 1: Aynı etken madde çakışması
-      if (nMevcut === nYeni) {
-        uyarilar.push({
-          seviye: "yuksek",
-          mesaj: `Etken madde çakışması! Aktif ilacınız "${mevcut.ad}" ile aynı etken maddeye (${mevcut.etkenMadde}) sahip.`
-        });
-        continue;
-      }
-
-      // Kural 2: ilaclar.json içindeki çapraz etkileşim kuralları
-      for (const kural of etkilesimKurallari) {
-        const e1 = norm(kural.etken1);
-        const e2 = norm(kural.etken2);
-        const eslesiyor =
-          (nYeni === e1 && nMevcut === e2) ||
-          (nYeni === e2 && nMevcut === e1);
-
-        if (eslesiyor) {
-          uyarilar.push({
-            seviye: kural.seviye || "yuksek",
-            mesaj: `"${mevcut.ad}" (${mevcut.etkenMadde}) ile etkileşim: ${kural.mesaj}`
-          });
-        }
-      }
-    }
-    return uyarilar;
   }
 
   function canliKontrolGuncelle() {
@@ -467,7 +511,6 @@
     el.canliKontrolKutusu.innerHTML = kutular.join("");
   }
 
-  // Referans ilaç seçildiğinde formu otomatik doldur
   function referansOtoDoldur() {
     const nAd = norm(el.ilacAd.value);
     const ref = referansIlaclar.find((i) => norm(i.ad) === nAd);
@@ -480,7 +523,6 @@
     canliKontrolGuncelle();
   }
 
-  // İşlemler
   function ilacEkle(e) {
     e.preventDefault();
     const ad = el.ilacAd.value.trim();
@@ -491,10 +533,17 @@
     const fiyat = fiyatHam === "" ? null : Math.max(0, Number(fiyatHam) || 0);
     const not = el.kullanimNot.value.trim();
 
-    if (!ad) {
-      ozelBilgi("Lütfen en azından ilaç adını girin.", "Eksik Bilgi");
+    let eksik = "";
+    if (!ad) eksik = "İlaç adı";
+    if (!el.ilacFiyat.value.trim() && !ilacFiyatDefault(ad)) eksik += eksik ? ", fiyat" : "fiyat";
+
+    if (eksik) {
+      tetikleTitresem([100, 50, 100]);
+      ozelBilgi(`Lütfen eksik alanları doldurun: ${eksik}.`, "Eksik Bilgi");
       return;
     }
+
+    const akilliSaatler = dozSayisinaGoreSaatUret(gunlukDoz);
 
     const yeni = {
       id: "ilc-" + Date.now(),
@@ -503,7 +552,7 @@
       barkod: "",
       toplamTablet,
       gunlukDoz,
-      saatler: ["08:00"],
+      saatler: akilliSaatler,
       acTok,
       fiyat,
       foto: secilenFotoDataUrl || "",
@@ -515,6 +564,7 @@
 
     ilaclar.unshift(yeni);
     kaydet();
+    tetikleTitresem(150);
     el.ilacForm.reset();
     el.toplamTablet.value = 20;
     el.gunlukDoz.value = 1;
@@ -547,6 +597,7 @@
       };
     }
 
+    tetikleTitresem(200);
     kaydet();
     renderAll();
   }
@@ -568,6 +619,7 @@
       alindi: false
     };
 
+    tetikleTitresem(100);
     kaydet();
     renderAll();
   }
@@ -585,19 +637,14 @@
         el.ozelModal.hidden = true;
         el.modalOnayBtn.removeEventListener("click", onOnay);
         el.modalIptalBtn.removeEventListener("click", onIptal);
-        el.ozelModal.removeEventListener("click", onBackdrop);
         resolve(sonuc);
       };
 
       const onOnay = () => kapat(true);
       const onIptal = () => kapat(false);
-      const onBackdrop = (e) => {
-        if (e.target === el.ozelModal) kapat(false);
-      };
 
       el.modalOnayBtn.addEventListener("click", onOnay);
       el.modalIptalBtn.addEventListener("click", onIptal);
-      el.ozelModal.addEventListener("click", onBackdrop);
     });
   }
 
@@ -642,7 +689,6 @@
     renderAll();
   }
 
-  // Render Fonksiyonları
   function getBugunDozlari() {
     const gun = bugunKey();
     const kayitlar = dozDurumu[gun] || {};
@@ -781,12 +827,8 @@
 
         return `
           <tr>
-            <td>
-              <div class="med-name">${escapeHtml(i.ad)}</div>
-            </td>
-            <td>
-              <span class="price-text">${escapeHtml(formatFiyat(i.fiyat))}</span>
-            </td>
+            <td><div class="med-name">${escapeHtml(i.ad)}</div></td>
+            <td><span class="price-text">${escapeHtml(formatFiyat(i.fiyat))}</span></td>
             <td>
               <strong>${i.toplamTablet}</strong> tablet
               ${stokKritik ? `<br /><span class="badge badge-red">Kritik Stok</span>` : ""}
@@ -833,115 +875,89 @@
     canliKontrolGuncelle();
   }
 
-  // Etiket Fotoğrafı Tarama (Tesseract.js - Ücretsiz/Açık Kaynak OCR)
-  function tarihToIso(dmy) {
-    const m = (dmy || "").match(/(\d{2})[./-](\d{2})[./-](\d{4})/);
-    if (!m) return "";
-    return `${m[3]}-${m[2]}-${m[1]}`;
-  }
-
-  function ocrMetniniFormaAktar(hamMetin) {
+  // OCR Metnini akıllıca analiz edip formu dolduran ve anlık fiyat çeken geliştirilmiş fonksiyon
+  async function ocrMetniniFormaAktar(hamMetin) {
     const upper = hamMetin.toLocaleUpperCase("tr-TR");
     const temiz = norm(hamMetin);
-    const sade = temiz.replace(/[^a-z0-9ğüşöçı]/g, "");
+    const satirlar = hamMetin.split(/\r?\n/).map(s => s.trim()).filter(s => s.length > 0);
     const doldurulanlar = [];
 
-    // 1. Tarihleri bul (Veriliş & Bitiş)
-    const tumTarihler = hamMetin.match(/\b(\d{2})[./-](\d{2})[./-](\d{4})\b/g) || [];
-    const bitisEslesme = hamMetin.match(/B[iıIİ]t[iıIİ][sşSŞ]\s*Tarih[iıIİ]?\s*[:.]?\s*(\d{2}[./-]\d{2}[./-]\d{4})/i);
+    let bulunanIlacAdi = "";
+    let bulunanDozaj = "";
 
-    let bitisIso = "";
-    if (bitisEslesme) {
-      bitisIso = tarihToIso(bitisEslesme[1]);
-    } else if (tumTarihler.length >= 2) {
-      bitisIso = tarihToIso(tumTarihler[1]);
-    } else if (tumTarihler.length === 1) {
-      bitisIso = tarihToIso(tumTarihler[0]);
-    }
-
-    // 2. Sabah / Öğle / Akşam bilgisinden günlük doz tahmini
-    const bulunanSaatler = [];
-    if (/SABAH/.test(upper)) bulunanSaatler.push("08:00");
-    if (/ÖĞLE|OGLE/.test(upper)) bulunanSaatler.push("13:00");
-    if (/AKŞAM|AKSAM/.test(upper)) bulunanSaatler.push("20:00");
-
-    if (bulunanSaatler.length > 0) {
-      el.gunlukDoz.value = bulunanSaatler.length;
-      doldurulanlar.push("Günlük Doz");
-    }
-
-    // 3. Aç / Tok bilgisi
-    if (/YEMEKTEN\s*(HEMEN\s*)?SONRA|\bTOK\b/.test(upper)) {
-      el.acTok.value = "Tok";
-      doldurulanlar.push("Aç/Tok");
-    } else if (/YEMEKTEN\s*ÖNCE|YEMEKTEN\s*ONCE|AÇ\s*KARNINA|\bAÇ\b/.test(upper)) {
-      el.acTok.value = "Aç";
-      doldurulanlar.push("Aç/Tok");
-    }
-
-    // 3b. Fotoğrafta kullanım rutini / talimat satırları varsa ekle
-    const rutinSatirlari = hamMetin
-      .split(/\r?\n/)
-      .map((s) => s.trim())
-      .filter((s) =>
-        /(SABAH|ÖĞLE|OGLE|AKŞAM|AKSAM|GÜNDE|GUNDE|TANE|TABLET|YEMEKTEN|SUYLA|YUTULUR|İÇİLİR|ICILIR|UYARI|TOK|AÇ\s*KARNINA)/i.test(s)
-      );
-    if (rutinSatirlari.length > 0) {
-      el.kullanimNot.value = rutinSatirlari.join(" ");
-      doldurulanlar.push("Kullanım Rutini");
-    }
-
-    // 4. ilaclar.json veritabanından esnek eşleştirme (tire/boşluk duyarsız)
-    let eslesenRef = null;
-    for (const ref of referansIlaclar) {
-      const ilkKelime = norm(ref.ad).split(/\s+/)[0];
-      const ilkKelimeSade = ilkKelime.replace(/[^a-z0-9ğüşöçı]/g, "");
-      if (
-        (ilkKelime.length >= 4 && temiz.includes(ilkKelime)) ||
-        (ilkKelimeSade.length >= 5 && sade.includes(ilkKelimeSade))
-      ) {
-        eslesenRef = ref;
+    for (const satir of satirlar) {
+      const satirUpper = satir.toLocaleUpperCase("tr-TR");
+      if (satirUpper.includes("KOLAY") || satirUpper.includes("RIDVAN") || satirUpper.includes("ECZANESİ")) {
+        continue;
+      }
+      const eslesme = satir.match(/^([A-ZÇĞİÖŞÜa-zçğıöşü0-9\s-]+?)\s+(\d+\s*(?:MG|MCG|ML|GR))/i);
+      if (eslesme) {
+        bulunanIlacAdi = eslesme[1].trim();
+        bulunanDozaj = eslesme[2].trim();
+        el.ilacAd.value = `${bulunanIlacAdi} ${bulunanDozaj}`;
+        doldurulanlar.push("İlaç Adı ve Dozaj");
         break;
       }
     }
 
-    if (eslesenRef) {
-      el.ilacAd.value = eslesenRef.ad;
-      if (eslesenRef.toplamTablet) el.toplamTablet.value = eslesenRef.toplamTablet;
-      if (eslesenRef.fiyat !== undefined && eslesenRef.fiyat !== null) {
-        el.ilacFiyat.value = eslesenRef.fiyat;
-        doldurulanlar.push("Fiyat");
-      }
-      if (eslesenRef.not) el.kullanimNot.value = eslesenRef.not;
-      doldurulanlar.push("İlaç Adı", "Tablet");
-    } else {
-      // Veritabanında yoksa etiketten ilaç adını tahmin et (mg/mcg/gr içeren satır)
-      const satirlar = hamMetin
-        .split(/\r?\n/)
-        .map((s) => s.trim())
-        .filter((s) => s.length >= 3);
+    if (!bulunanIlacAdi) {
       const dozSatiri = satirlar.find((s) => /\b\d+\s*(mg|mcg|gr|g|ml)\b/i.test(s));
       if (dozSatiri) {
-        el.ilacAd.value = dozSatiri
-          .replace(/B[iıIİ]t[iıIİ][sşSŞ].*$/i, "")
-          .replace(/\s+/g, " ")
-          .trim();
+        const temizSatir = dozSatiri.split(/Bitiş|Tarih/i)[0].trim();
+        el.ilacAd.value = temizSatir;
+        bulunanIlacAdi = temizSatir;
         doldurulanlar.push("İlaç Adı");
       }
+    }
 
-      // Etikette tablet sayısı geçiyorsa al, yoksa tarih farkından hesapla
-      const tabletEslesme = hamMetin.match(/\b(\d{1,3})\s*(tablet|tb|kapsül|kapsul)\b/i);
-      if (tabletEslesme) {
-        el.toplamTablet.value = Number(tabletEslesme[1]);
-        doldurulanlar.push("Tablet");
-      } else if (tumTarihler.length >= 2 && bulunanSaatler.length > 0) {
-        const t1 = new Date(tarihToIso(tumTarihler[0]) + "T00:00:00");
-        const t2 = new Date(bitisIso + "T00:00:00");
-        const gun = Math.round((t2 - t1) / (1000 * 60 * 60 * 24));
-        if (gun >= 1 && gun <= 90) {
-          el.toplamTablet.value = gun * bulunanSaatler.length;
-          doldurulanlar.push("Tablet (hesaplandı)");
+    const bitisEslesme = hamMetin.match(/Bitiş\s*Tarihi\s*[:.]?\s*(\d{2}[./-]\d{2}[./-]\d{4})/i);
+    if (bitisEslesme) {
+      doldurulanlar.push("Bitiş Tarihi");
+    }
+
+    let gunlukDozSayisi = 1;
+    if (upper.includes("SABAH-AKŞAM") || upper.includes("SABAH AKŞAM") || upper.includes("GÜNDE 2")) {
+      gunlukDozSayisi = 2;
+      el.gunlukDoz.value = 2;
+      doldurulanlar.push("Günde 2 Defa (Sabah-Akşam)");
+    } else if (upper.includes("GÜNDE 3") || (upper.includes("SABAH") && upper.includes("ÖĞLE") && upper.includes("AKŞAM"))) {
+      gunlukDozSayisi = 3;
+      el.gunlukDoz.value = 3;
+      doldurulanlar.push("Günde 3 Defa");
+    } else if (upper.includes("GÜNDE 1") || upper.includes("SABAH") || upper.includes("GÜNDE SADECE")) {
+      gunlukDozSayisi = 1;
+      el.gunlukDoz.value = 1;
+      doldurulanlar.push("Günde 1 Defa");
+    }
+
+    if (upper.includes("YEMEKTEN HEMEN SONRA") || upper.includes("TOK KARNINA") || upper.includes("TOK")) {
+      el.acTok.value = "Tok";
+      doldurulanlar.push("Tok Karnına");
+    } else if (upper.includes("YEMEKTEN ÖNCE") || upper.includes("AÇ KARNINA") || upper.includes("AÇ")) {
+      el.acTok.value = "Aç";
+      doldurulanlar.push("Aç Karnına");
+    }
+
+    const talimatSatiri = satirlar.find(s => s.toLocaleUpperCase("tr-TR").includes("TANE") || s.toLocaleUpperCase("tr-TR").includes("YUTULUR"));
+    if (talimatSatiri) {
+      el.kullanimNot.value = talimatSatiri;
+      doldurulanlar.push("Kullanım Notu");
+    }
+
+    if (bulunanIlacAdi) {
+      try {
+        el.ocrDurum.textContent = "İlaç adı algılandı, güncel fiyat internetten sorgulanıyor...";
+        const urlParam = encodeURIComponent(bulunanIlacAdi);
+        const res = await fetch(`${FIYAT_API_URL}?q=${urlParam}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.fiyat) {
+            el.ilacFiyat.value = data.fiyat;
+            doldurulanlar.push(`Güncel Fiyat (${data.fiyat} ₺)`);
+          }
         }
+      } catch (err) {
+        console.warn("Fiyat API'sine erişilemedi:", err);
       }
     }
 
@@ -977,7 +993,7 @@
       el.ocrMetinOnizleme.hidden = false;
 
       if (metin) {
-        const alanlar = ocrMetniniFormaAktar(metin);
+        const alanlar = await ocrMetniniFormaAktar(metin);
         el.ocrDurum.textContent = alanlar.length
           ? `Doldurulan alanlar: ${alanlar.join(", ")}. Kontrol edip "İlacı Kaydet" butonuna basın.`
           : "Metin okundu ancak otomatik doldurulacak alan bulunamadı. Lütfen manuel tamamlayın.";
@@ -996,7 +1012,6 @@
 
   function barkoddanEanCikar(hamKod) {
     const temiz = (hamKod || "").trim();
-    // İTS Karekod (GS1 DataMatrix): 01 + 14 haneli GTIN (ilk hanesi genellikle 0)
     const itsEslesme = temiz.match(/^010?(\d{13})/);
     if (itsEslesme) return itsEslesme[1];
     const rakamlar = temiz.replace(/\D/g, "");
@@ -1031,7 +1046,7 @@
             okunan = sonuclar[0].rawValue || "";
           }
         } catch {
-          // Tarayıcı desteklemiyorsa ZXing'e düş
+          // n/a
         }
       }
 
@@ -1106,7 +1121,7 @@
       try {
         canliBarkodReader.reset();
       } catch {
-        // yoksay
+        // nullified
       }
       canliBarkodReader = null;
     }
@@ -1145,7 +1160,6 @@
     }
   }
 
-  // Olay Dinleyicileri
   function bindEvents() {
     el.ilacForm.addEventListener("submit", ilacEkle);
     el.ilacAd.addEventListener("input", canliKontrolGuncelle);
@@ -1176,93 +1190,16 @@
 
     el.ilacFotoTemizle.addEventListener("click", formFotoTemizle);
 
-    el.ilacFotoUrl.addEventListener("input", () => {
-      const url = el.ilacFotoUrl.value.trim();
-      if (!url) {
-        if (!el.ilacFotoInput.files?.length) formFotoTemizle();
-        return;
-      }
-      secilenFotoDataUrl = url;
-      el.ilacFotoAd.textContent = "Web linki";
-      el.ilacFotoOnizleme.src = url;
-      el.ilacFotoOnizleme.hidden = false;
-      el.ilacFotoTemizle.hidden = false;
-    });
-
     el.btnWebFiyatAra.addEventListener("click", async () => {
       const ad = el.ilacAd.value.trim();
       if (!ad) {
         ozelBilgi("Önce ilaç adını yazın veya etiket/barkod taratın.", "İlaç Adı Gerekli");
         return;
       }
-      if (FIYAT_API_URL) {
-        el.btnWebFiyatAra.disabled = true;
-        el.btnWebFiyatAra.textContent = "Aranıyor...";
-        try {
-          const res = await fetch(`${FIYAT_API_URL}?q=${encodeURIComponent(ad)}`);
-          const data = await res.json();
-          if (data && data.fiyat) {
-            el.ilacFiyat.value = data.fiyat;
-            return;
-          }
-          ozelBilgi("Otomatik fiyat bulunamadı, Google araması açılıyor.", "Bilgi");
-        } catch {
-          ozelBilgi("Fiyat API'sine ulaşılamadı, Google araması açılıyor.", "Bağlantı Hatası");
-        } finally {
-          el.btnWebFiyatAra.disabled = false;
-          el.btnWebFiyatAra.textContent = "Web'de Ara";
-        }
-      }
       window.open(`https://www.google.com/search?q=${encodeURIComponent(ad + " fiyat")}`, "_blank", "noopener");
     });
 
-    el.btnWebFotoAra.addEventListener("click", () => {
-      const ad = el.ilacAd.value.trim();
-      if (!ad) {
-        ozelBilgi("Önce ilaç adını yazın veya etiket fotoğrafı taratın.", "İlaç Adı Gerekli");
-        return;
-      }
-      window.open(`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(ad + " kutu")}`, "_blank", "noopener");
-    });
-
     el.detayKapatBtn.addEventListener("click", detayModalKapat);
-    el.detayModal.addEventListener("click", (e) => {
-      if (e.target === el.detayModal) detayModalKapat();
-    });
-
-    el.detayFotoInput.addEventListener("change", async (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file || !aktifDetayId) return;
-      const ilac = ilaclar.find((i) => i.id === aktifDetayId);
-      if (!ilac) return;
-      try {
-        ilac.foto = await dosyayiDataUrlYap(file);
-        kaydet();
-        detayModalAc(aktifDetayId);
-      } catch {
-        ozelBilgi("Fotoğraf kaydedilemedi.", "Hata");
-      } finally {
-        el.detayFotoInput.value = "";
-      }
-    });
-
-    el.detayFotoSilBtn.addEventListener("click", () => {
-      if (!aktifDetayId) return;
-      const ilac = ilaclar.find((i) => i.id === aktifDetayId);
-      if (!ilac) return;
-      ilac.foto = "";
-      kaydet();
-      detayModalAc(aktifDetayId);
-    });
-
-    el.kritikEsikInput.addEventListener("change", () => {
-      const val = Number(el.kritikEsikInput.value);
-      kritikEsik = !Number.isNaN(val) && val >= 1 ? val : 5;
-      el.kritikEsikInput.value = kritikEsik;
-      kaydet();
-      renderAll();
-    });
-
     el.btnOrnekYukle.addEventListener("click", ornekleriYukle);
     el.btnRaporYazdir.addEventListener("click", () => window.print());
     el.btnTumunuSil.addEventListener("click", tumIlaclariKaldir);
@@ -1282,9 +1219,6 @@
     });
     el.btnCanliBarkod.addEventListener("click", canliBarkodBaslat);
     el.barkodKameraKapatBtn.addEventListener("click", canliBarkodKapat);
-    el.barkodKameraModal.addEventListener("click", (e) => {
-      if (e.target === el.barkodKameraModal) canliBarkodKapat();
-    });
 
     el.ilacTabloGovde.addEventListener("click", (e) => {
       const btn = e.target.closest("button[data-action]");
@@ -1312,6 +1246,7 @@
     temaBaslat();
     mobilKurulumBaslat();
     serviceWorkerKaydet();
+    senkronizasyonAraclariniEkle();
     yereldenYukle();
     bindEvents();
     await jsonVeritabaniniYukle();
