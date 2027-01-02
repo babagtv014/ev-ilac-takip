@@ -17,6 +17,7 @@
   let scanInterval = null;
   let codeReader = null;
   let selectedDeviceId = "";
+  let sonDebugBarkod = "";
   let aktifDetayId = null;
   let sonKareOzeti = "";
   let fiyatAramaZamanlayici = null; // Fiyat araması için zamanlayıcı eklendi
@@ -318,7 +319,7 @@
 
   // --- BARKOD & KAREKOD (GS1 İTS) AYIKLAMA ---
   function barkod14Hane(value) {
-    const digits = String(value ?? "").replace(/\D/g, "");
+    const digits = String(value ?? "").replace(/\D/g, "").replace(/^0+/, "");
     return digits ? digits.padStart(14, "0") : "";
   }
 
@@ -356,10 +357,18 @@
 
     const ref = referansIlaclar.find((item) => barkod14Hane(item.barkod) === gtin);
     if (!ref) {
-      if (el.barkodKameraDurum) el.barkodKameraDurum.textContent = "Barkod okundu; ilaç listesinde eşleşme bulunamadı.";
+      if (raw !== sonDebugBarkod) {
+        sonDebugBarkod = raw;
+        console.warn("Barkod eşleşmedi:", { hamKod: raw, okunanGtin: gtin });
+      }
+      if (el.barkodKameraDurum) {
+        el.barkodKameraDurum.textContent = `Okunan kod: ${raw.slice(0, 42)} | GTIN: ${gtin} | Listede eşleşme yok`;
+      }
       return false;
     }
 
+    sonDebugBarkod = "";
+    console.info("Barkod eşleşti:", { hamKod: raw, gtin, ilac: ref.ad });
     tetikleTitresem(200);
     if (el.ilacAd) el.ilacAd.value = ref.ad || "";
     if (el.ilacFiyat && ref.fiyat !== null && ref.fiyat !== undefined) el.ilacFiyat.value = ref.fiyat;
@@ -445,6 +454,7 @@
 
   async function canliBarkodBaslat() {
     sonKareOzeti = ""; // Her başlatıldığında hafızayı sıfırla!
+    sonDebugBarkod = "";
     if (!navigator.mediaDevices?.getUserMedia) {
       await ozelBilgi("Tarayıcınız kamera erişimini desteklemiyor.", "Kamera Hatası");
       return;

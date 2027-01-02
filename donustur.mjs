@@ -28,8 +28,7 @@ function cleanBarcode(value) {
     if (Number.isFinite(number)) s = number.toFixed(0);
   }
 
-  const digits = s.replace(/\D/g, "");
-  return digits ? digits.padStart(14, "0") : "";
+  return s.replace(/\D/g, "").replace(/^0+/, "");
 }
 
 // Türkçe ve uluslararası fiyat yazımlarını sayıya çevirir.
