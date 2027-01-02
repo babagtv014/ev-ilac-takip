@@ -48,20 +48,18 @@ function parsePrice(value) {
   const dot = s.lastIndexOf(".");
   if (comma !== -1 && dot !== -1) {
     const decimalIndex = Math.max(comma, dot);
-    const decimalDigits = s.length - decimalIndex - 1;
-    s = decimalDigits > 0 && decimalDigits <= 2
-      ? `${s.slice(0, decimalIndex).replace(/[.,]/g, "")}.${s.slice(decimalIndex + 1)}`
-      : s.replace(/[.,]/g, "");
+    s = `${s.slice(0, decimalIndex).replace(/[.,]/g, "")}.${s.slice(decimalIndex + 1)}`;
   } else if (comma !== -1 || dot !== -1) {
     const decimalIndex = Math.max(comma, dot);
     const decimalDigits = s.length - decimalIndex - 1;
-    s = decimalDigits > 0 && decimalDigits <= 2
-      ? `${s.slice(0, decimalIndex)}.${s.slice(decimalIndex + 1)}`
-      : s.replace(/[.,]/g, "");
+    const separator = comma !== -1 ? "," : ".";
+    s = decimalDigits === 3
+      ? s.replaceAll(separator, "")
+      : `${s.slice(0, decimalIndex)}.${s.slice(decimalIndex + 1)}`;
   }
 
   const n = Number(s);
-  return Number.isFinite(n) ? n : null;
+  return Number.isFinite(n) ? Math.round((n + Number.EPSILON) * 100) / 100 : null;
 }
 
 // Sekmelerle ayrılmış satırı akıllıca böler (tırnak içindeki sekmeleri korur)

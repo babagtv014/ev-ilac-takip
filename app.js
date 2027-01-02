@@ -18,6 +18,10 @@
   let codeReader = null;
   let selectedDeviceId = "";
   let sonDebugBarkod = "";
+  let barkodlaDogrulananIlac = false;
+  let barkodSktDogrulandi = false;
+  let etiketBilgisiOkundu = false;
+  let barkodBilgisiOkundu = false;
   let aktifDetayId = null;
   let sonKareOzeti = "";
   let fiyatAramaZamanlayici = null; // Fiyat araması için zamanlayıcı eklendi
@@ -195,12 +199,12 @@
 
   // --- İSİM YAZARKEN OTOMATİK FİYAT BULUCU ---
   async function fiyatOtoDoldur() {
-    if (!el.ilacAd || !el.ilacFiyat) return;
+    if (!el.ilacAd || !el.ilacFiyat || barkodlaDogrulananIlac) return;
     const ad = el.ilacAd.value.trim();
     if (!ad) return;
 
     const fiyat = await hibritFiyatBul(ad);
-    if (fiyat !== null) {
+    if (fiyat !== null && !barkodlaDogrulananIlac) {
       el.ilacFiyat.value = fiyat;
     }
   }
@@ -237,9 +241,22 @@
     return (str || "")
       .toLocaleUpperCase("tr-TR")
       .replace(/[İI]/g, "I")
-      .replace(/[0O]/g, "O")
       .replace(/\s+/g, " ")
       .trim();
+  }
+
+  function taramaDurumuGoster(detay = "") {
+    if (!el.ocrDurum) return;
+    const kaynaklar = [];
+    if (etiketBilgisiOkundu) kaynaklar.push("sarı etiket");
+    if (barkodBilgisiOkundu) kaynaklar.push("barkod/QR");
+    const birlesik = kaynaklar.length > 1
+      ? `${kaynaklar.join(" + ")} bilgileri aynı forma eklendi.`
+      : kaynaklar.length === 1
+        ? `${kaynaklar[0]} bilgileri forma eklendi.`
+        : "Tarama sonucu bekleniyor.";
+    el.ocrDurum.textContent = detay ? `${birlesik} ${detay}` : birlesik;
+    el.ocrDurum.hidden = false;
   }
 
   async function ocrMetniniFormaAktar(hamMetin) {
@@ -262,29 +279,34 @@
         bulunanMg = mgMatch[2].trim();
       }
 
-      const bitisMatch = su.match(/B[İI]T[İI][ŞS]\s*TAR[İI]H[İI]?\s*[:.]?\s*(\d{2}[./-]\d{2}[./-]\d{4})/);
+      const bitisMatch = su.match(/(?:B[İI]T[İI][ŞS]\s*TAR[İI]H[İI]?|SON\s*KULLANMA(?:\s*TAR[İI]H[İI]?)?|SKT)\s*[:.]?\s*(\d{2}[./-]\d{2}[./-]\d{4})/);
       if (bitisMatch) {
         bulunanBitis = tarihToIso(bitisMatch[1]);
       }
     }
 
-    if (bulunanAd) {
+    if (bulunanAd && !barkodlaDogrulananIlac) {
       el.ilacAd.value = bulunanMg ? `${bulunanAd} ${bulunanMg}` : bulunanAd;
       doldurulanlar.push("İlaç Adı");
-    } else if (satirlar.length > 0) {
+    } else if (!barkodlaDogrulananIlac && satirlar.length > 0 && !el.ilacAd.value) {
       el.ilacAd.value = satirlar[0];
       doldurulanlar.push("İlaç Adı (Tahmini)");
     }
 
     const upper = ocrNormalize(hamMetin);
-    let dozSayisi = 1;
+    let dozSayisi = 0;
     if (/SABAH[- ]AK[ŞS]AM|SABAH[- ]AKSAM|G[ÜU]NDE\s*2|2\s*TANE/.test(upper)) {
       dozSayisi = 2;
     } else if (/G[ÜU]NDE\s*3|3\s*TANE|SABAH.*[ÖO]ĞLE.*AK[ŞS]AM/.test(upper)) {
       dozSayisi = 3;
+    } else {
+      const dozEslesmesi = upper.match(/(?:G[ÜU]NDE|G[ÜU]NL[ÜU]K)\s*(\d+)|(?:\b)(\d+)\s*(?:KEZ|TANE)|\b(\d+)\s*[X×]\s*\d+/);
+      if (dozEslesmesi) dozSayisi = Number(dozEslesmesi[1] || dozEslesmesi[2] || dozEslesmesi[3]);
     }
-    el.gunlukDoz.value = dozSayisi;
-    doldurulanlar.push("Günlük Doz");
+    if (dozSayisi > 0 && dozSayisi <= 12) {
+      el.gunlukDoz.value = dozSayisi;
+      doldurulanlar.push(`Günlük Doz (${dozSayisi})`);
+    }
 
     if (/TOK\s*KARNINA|YEMEKTEN\s*(HEMEN\s*)?SONRA|\bTOK\b/.test(upper)) {
       el.acTok.value = "Tok";
@@ -295,26 +317,86 @@
     }
 
     const talimat = satirlar.find((s) => /YUTULUR|[İI][ÇC][İI]L[İI]R|[ÇC][İI][ĞG]NEMEDEN|SUYLA/i.test(s));
-    if (talimat) {
-      el.kullanimNot.value = talimat;
+    if (talimat && el.kullanimNot) {
+      const eskiNot = el.kullanimNot.value.trim();
+      if (!eskiNot || !eskiNot.includes(talimat)) {
+        el.kullanimNot.value = eskiNot ? `${eskiNot} | ${talimat}` : talimat;
+      }
       doldurulanlar.push("Kullanım Notu");
     }
 
     if (bulunanBitis) {
+      if (el.sktInput && !barkodSktDogrulandi) el.sktInput.value = bulunanBitis;
       doldurulanlar.push(`Bitiş Tarihi (${formatTarih(bulunanBitis)})`);
     }
 
     // OCR sonrası fiyatı da otomatik çekelim
-    if (el.ilacAd.value) {
+    if (el.ilacAd?.value && !barkodlaDogrulananIlac && !el.ilacFiyat?.value) {
       const fiyat = await hibritFiyatBul(el.ilacAd.value);
-      if (fiyat !== null) {
+      if (fiyat !== null && !barkodlaDogrulananIlac && !el.ilacFiyat?.value) {
         if (el.ilacFiyat) el.ilacFiyat.value = fiyat;
         doldurulanlar.push(`Fiyat (${formatFiyat(fiyat)})`);
       }
     }
 
+    if (doldurulanlar.length) etiketBilgisiOkundu = true;
     canliKontrolGuncelle();
     return doldurulanlar;
+  }
+
+  async function etiketGorseliOku(file) {
+    if (!file) return;
+    if (typeof Tesseract === "undefined") {
+      taramaDurumuGoster("OCR kütüphanesi yüklenemedi; sayfayı yenileyip tekrar deneyin.");
+      return;
+    }
+
+    taramaDurumuGoster("Sarı etiket okunuyor...");
+    try {
+      const sonuc = await Tesseract.recognize(file, "tur", {
+        logger: (bilgi) => {
+          if (bilgi.status === "recognizing text" && Number.isFinite(bilgi.progress)) {
+            taramaDurumuGoster(`Etiket okunuyor: ${Math.round(bilgi.progress * 100)}%`);
+          }
+        }
+      });
+      const metin = sonuc?.data?.text?.trim() || "";
+      if (el.ocrMetinOnizleme) {
+        el.ocrMetinOnizleme.textContent = metin || "Etiketten metin okunamadı.";
+        el.ocrMetinOnizleme.hidden = false;
+      }
+      const alanlar = await ocrMetniniFormaAktar(metin);
+      if (alanlar.length) {
+        taramaDurumuGoster(`Okunan alanlar: ${alanlar.join(", ")}. Barkod/QR’ı da okutabilirsiniz.`);
+      } else {
+        taramaDurumuGoster("Etiketten kullanılabilir bilgi okunamadı; fotoğrafı netleştirip tekrar deneyin.");
+      }
+    } catch (err) {
+      console.error("Etiket OCR hatası:", err);
+      taramaDurumuGoster("Etiket okunamadı. Fotoğrafın net ve iyi aydınlatılmış olmasını sağlayın.");
+    }
+  }
+
+  async function barkodGorseliniOku(file) {
+    if (!file) return;
+    if (!codeReader || typeof codeReader.decodeFromImageUrl !== "function") {
+      taramaDurumuGoster("Görsel barkod okuyucu yüklenemedi; canlı kamerayı deneyin.");
+      return;
+    }
+
+    const imageUrl = URL.createObjectURL(file);
+    taramaDurumuGoster("Fotoğraftaki barkod/QR okunuyor...");
+    try {
+      const result = await codeReader.decodeFromImageUrl(imageUrl);
+      if (!result || !barkodParserIleDoldur(result.getText())) {
+        taramaDurumuGoster("Fotoğraftaki kod ilaç listesinde eşleşmedi.");
+      }
+    } catch (err) {
+      console.warn("Barkod görseli okunamadı:", err);
+      taramaDurumuGoster("Fotoğrafta okunabilir barkod/QR bulunamadı.");
+    } finally {
+      URL.revokeObjectURL(imageUrl);
+    }
   }
 
   // --- BARKOD & KAREKOD (GS1 İTS) AYIKLAMA ---
@@ -364,10 +446,13 @@
       if (el.barkodKameraDurum) {
         el.barkodKameraDurum.textContent = `Okunan kod: ${raw.slice(0, 42)} | GTIN: ${gtin} | Listede eşleşme yok`;
       }
+      taramaDurumuGoster(`Barkod/QR eşleşmedi. Okunan GTIN: ${gtin}`);
       return false;
     }
 
     sonDebugBarkod = "";
+    barkodlaDogrulananIlac = true;
+    barkodBilgisiOkundu = true;
     console.info("Barkod eşleşti:", { hamKod: raw, gtin, ilac: ref.ad });
     tetikleTitresem(200);
     if (el.ilacAd) el.ilacAd.value = ref.ad || "";
@@ -376,8 +461,12 @@
     if (el.toplamTablet && urunFormu.adet && ["Film tablet", "Tablet", "Kapsül", "Draje"].includes(urunFormu.sekil)) {
       el.toplamTablet.value = urunFormu.adet;
     }
-    if (sktIso && el.sktInput) el.sktInput.value = sktIso;
+    if (sktIso && el.sktInput) {
+      el.sktInput.value = sktIso;
+      barkodSktDogrulandi = true;
+    }
     if (ref.firma && el.kullanimNot && !el.kullanimNot.value) el.kullanimNot.value = `Firma: ${ref.firma}`;
+    taramaDurumuGoster(`Ürün: ${ref.ad}${sktIso ? `; SKT: ${formatTarih(sktIso)}` : ""}. Diğer etiket bilgileri korundu.`);
 
     canliBarkodKapat();
     canliKontrolGuncelle();
@@ -648,11 +737,20 @@
       acTok: el.acTok.value,
       fiyat: el.ilacFiyat.value,
       skt: el.sktInput ? el.sktInput.value : "",
+      not: el.kullanimNot ? el.kullanimNot.value.trim() : "",
       icilenSayi: 0
     };
     ilaclar.unshift(yeni);
     kaydet();
     el.ilacForm.reset();
+    barkodlaDogrulananIlac = false;
+    barkodSktDogrulandi = false;
+    etiketBilgisiOkundu = false;
+    barkodBilgisiOkundu = false;
+    if (el.ocrDurum) {
+      el.ocrDurum.textContent = "Birleştirilen ilaç bilgileri kaydedildi.";
+      el.ocrDurum.hidden = false;
+    }
     renderAll();
     tetikleTitresem(120);
   }
@@ -810,6 +908,7 @@
           <td>${Number(i.toplamTablet) || 0}</td>
           <td>${Number(i.gunlukDoz) || 1} / gün</td>
           <td>${escapeHtml(i.acTok || "Belirtilmemiş")}</td>
+          <td class="med-note">${i.not ? escapeHtml(i.not) : "-"}</td>
           <td>${Number(i.icilenSayi) || 0} alım</td>
           <td><button class="btn btn-danger btn-sm" onclick="window.deleteMed('${escapeHtml(i.id)}')">Sil</button></td>
         </tr>
@@ -828,11 +927,24 @@
   function bindEvents() {
     el.ilacForm?.addEventListener("submit", ilacEkle);
     el.ilacAd?.addEventListener("input", () => {
+      barkodlaDogrulananIlac = false;
       canliKontrolGuncelle();
       clearTimeout(fiyatAramaZamanlayici);
       fiyatAramaZamanlayici = setTimeout(fiyatOtoDoldur, 700); // İsim yazarken fiyat ara
     });
     el.ilacAd?.addEventListener("change", referansOtoDoldur);
+    [el.etiketFotoInput, el.etiketKameraInput].forEach((input) => {
+      input?.addEventListener("change", async (event) => {
+        const file = event.target.files?.[0];
+        event.target.value = "";
+        await etiketGorseliOku(file);
+      });
+    });
+    el.barkodFotoInput?.addEventListener("change", async (event) => {
+      const file = event.target.files?.[0];
+      event.target.value = "";
+      await barkodGorseliniOku(file);
+    });
     el.btnCanliBarkod?.addEventListener("click", canliBarkodBaslat);
     el.barkodKameraKapatBtn?.addEventListener("click", canliBarkodKapat);
     el.btnTumunuSil?.addEventListener("click", tumIlaclariKaldir);
