@@ -738,7 +738,7 @@
     const has = (...values) => values.some((value) => tokens.has(value));
     let sekil = "Belirtilmemiş";
 
-    if (has("FTB")) sekil = "Film tablet";
+    if (has("FT", "FTB")) sekil = "Film tablet";
     else if (has("TB", "TABLET", "EFV")) sekil = has("EFV") ? "Efervesan tablet" : "Tablet";
     else if (has("CAP", "KAP", "KAPSÜL", "KAPSUL")) sekil = "Kapsül";
     else if (has("DRJ", "DRAJE")) sekil = "Draje";
@@ -762,7 +762,7 @@
     else if (has("PASTİL", "PASTIL", "LOZ")) sekil = "Pastil";
     else if (has("FLASTER", "PATCH")) sekil = "Flaster";
 
-    const adet = adUpper.match(/(?:^|\s)(\d{1,4})\s*(FTB|TB|CAP|KAP|DRJ|SASE|SAŞE|GRN)\.?(?=\s|$)/);
+    const adet = adUpper.match(/(?:^|\s)(\d{1,4})\s*(FTB|FT|TB|CAP|KAP|DRJ|SASE|SAŞE|GRN)\.?(?=\s|$)/);
     const hacim = adUpper.match(/(?:^|\s)(\d+(?:[.,]\d+)?)\s*(ML|GR|G)\.?(?=\s|$)/);
     const miktar = adet ? `${adet[1]} adet` : hacim ? `${hacim[1]} ${hacim[2].toLocaleLowerCase("tr-TR")}` : "";
     return { sekil, miktar, adet: adet ? Number(adet[1]) : 0 };
