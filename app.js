@@ -736,36 +736,65 @@
     const adUpper = String(ad || "").toLocaleUpperCase("tr-TR");
     const tokens = new Set(adUpper.match(/[A-ZÇĞİÖŞÜ]+/g) || []);
     const has = (...values) => values.some((value) => tokens.has(value));
+    const sayiliT = /(?:^|\s)\d{1,4}\s*T\.?(?=\s|$)/.test(adUpper);
+    const sayiliF = /(?:^|\s)(\d{1,4})\s*F\.?(?=\s|$)/.test(adUpper);
+    const kisaltmaJel = [...tokens].some((token) => token.endsWith("JEL"));
     let sekil = "Belirtilmemiş";
 
-    if (has("FT", "FTB")) sekil = "Film tablet";
-    else if (has("TB", "TABLET", "EFV")) sekil = has("EFV") ? "Efervesan tablet" : "Tablet";
+    if (has("EFF", "EFV")) sekil = "Efervesan tablet";
+    else if (has("FT", "FTB", "FTBT")) sekil = "Film tablet";
+    else if (has("TB", "TAB", "TABLET") || sayiliT) sekil = "Tablet";
     else if (has("CAP", "KAP", "KAPSÜL", "KAPSUL")) sekil = "Kapsül";
-    else if (has("DRJ", "DRAJE")) sekil = "Draje";
+    else if (has("DRJ", "DRG", "DRAJE")) sekil = "Draje";
     else if (has("SRP", "ŞURUP", "SURUP", "ELIX", "ELİKSİR")) sekil = "Şurup";
     else if (has("SUS", "SUSP", "SÜSPANSİYON", "SUSPANSIYON")) sekil = "Süspansiyon";
     else if (has("PULV", "TOZ")) sekil = "Toz";
-    else if (has("SASE", "SAŞE", "SACH")) sekil = "Saşe";
-    else if (has("SOL", "SOLÜSYON", "SOLUSYON")) sekil = "Çözelti";
-    else if (has("DAM", "DAMLA", "DROPS")) sekil = "Damla";
-    else if (has("SPREY", "SPR", "SPRAY", "AEROSOL")) sekil = "Sprey";
+    else if (has("SASE", "SAŞE", "SACH", "SAS")) sekil = "Saşe";
+    else if (has("GTT", "GUTT", "GT", "DAM", "DAMLA", "DROPS")) sekil = "Damla";
+    else if (has("NAS") && has("SP", "SPR", "SPREY", "SPRAY", "DOZ")) sekil = "Burun spreyi";
+    else if (has("INH", "AERO", "AEROSOL", "DIS", "DISKUS", "ELLIP") || (has("DOZ") && has("TURBUHALER"))) sekil = "İnhaler";
+    else if (has("SP", "SPR", "SPREY", "SPRAY")) sekil = "Sprey";
+    else if (has("PEN", "KWIKPEN")) sekil = "Enjeksiyon kalemi";
+    else if (has("ENJ", "INJ")) sekil = "Enjeksiyon";
+    else if (has("FL", "FLK", "FLAKON", "VIAL") || (sayiliF && has("ML")) || (sayiliF && has("FAKTOR"))) sekil = "Flakon";
+    else if (has("AMP", "AMPU", "AMPULE", "AM")) sekil = "Ampul";
+    else if (has("COZ", "SOL", "SOLÜSYON", "SOLUSYON")) sekil = "Çözelti";
     else if (has("POM", "POMAD", "POMAT", "OINT")) sekil = "Pomad";
-    else if (has("KRM", "KREM", "CREAM")) sekil = "Krem";
-    else if (has("JEL", "GEL")) sekil = "Jel";
+    else if (has("KR", "KRM", "KREM", "CREAM")) sekil = "Krem";
+    else if (has("JEL", "GEL") || kisaltmaJel) sekil = "Jel";
     else if (has("GRN", "GRANÜL", "GRANUL")) sekil = "Granül";
-    else if (has("AMP", "AMPU", "AMPULE")) sekil = "Ampul";
-    else if (has("FLK", "FLAKON", "VIAL")) sekil = "Flakon";
+    else if (has("SAMP", "ŞAMPUAN", "SAMPUAN")) sekil = "Şampuan";
+    else if (has("PAST", "PASTİL", "PASTIL", "LOZ")) sekil = "Pastil";
+    else if (has("FLAST", "FLASTER", "PATCH")) sekil = "Flaster";
+    else if (has("KARTUS", "KARTUŞ")) sekil = "Kartuş";
+    else if (has("K") && /\d+(?:[.,]\d+)?\s*GR\s*K\.?$/.test(adUpper)) sekil = "Krem";
+    else if (sayiliF) sekil = "Film tablet";
     else if (has("OVUL", "OVÜL")) sekil = "Ovül";
     else if (has("SUP", "SUPP", "SUPPOZİTUVAR", "SUPPOZITUVAR")) sekil = "Fitil";
+    else if (has("VAG", "VAGINAL")) sekil = "Vajinal form";
     else if (has("LOS", "LOSYON", "LOTION")) sekil = "Losyon";
     else if (has("GARG", "GARGARA")) sekil = "Gargara";
-    else if (has("PASTİL", "PASTIL", "LOZ")) sekil = "Pastil";
-    else if (has("FLASTER", "PATCH")) sekil = "Flaster";
+    else if (has("LAV")) sekil = "Lavman";
+    else if (has("CA")) sekil = "Kapsül";
+    else if (has("LIQ", "ML")) sekil = "Sıvı (şekli belirtilmemiş)";
 
-    const adet = adUpper.match(/(?:^|\s)(\d{1,4})\s*(FTB|FT|TB|CAP|KAP|DRJ|SASE|SAŞE|GRN)\.?(?=\s|$)/);
+    const adet = adUpper.match(/(?:^|\s)(\d{1,4})\s*(FTBT|FTB|FT|TB|TAB|TABLET|T|F|CAP|KAP|CA|DRJ|DRG|SASE|SAŞE|SAS|GRN|PEN|FLK|FL|AMP|AM|ENJ|DOZ|PAST|PASTIL)\.?(?=\s|$)/)
+      || adUpper.match(/(?:^|\s)(\d{1,4})\s*(EFF)(?:\s*(?:TB|T))?\.?(?=\s|$)/);
     const hacim = adUpper.match(/(?:^|\s)(\d+(?:[.,]\d+)?)\s*(ML|GR|G)\.?(?=\s|$)/);
-    const miktar = adet ? `${adet[1]} adet` : hacim ? `${hacim[1]} ${hacim[2].toLocaleLowerCase("tr-TR")}` : "";
-    return { sekil, miktar, adet: adet ? Number(adet[1]) : 0 };
+    const birimler = {
+      CAP: "kapsül", KAP: "kapsül", CA: "kapsül", DRJ: "draje", DRG: "draje",
+      SASE: "saşe", SAŞE: "saşe", SAS: "saşe", PEN: "kalem", FLK: "flakon",
+      FL: "flakon", AMP: "ampul", AM: "ampul", ENJ: "enjeksiyon", DOZ: "doz",
+      PAST: "pastil", PASTIL: "pastil"
+    };
+    const miktar = adet
+      ? `${adet[1]} ${adet[2] === "F" && sekil === "Flakon" ? "flakon" : birimler[adet[2]] || "adet"}`
+      : hacim
+        ? `${hacim[1]} ${hacim[2].toLocaleLowerCase("tr-TR")}`
+        : "";
+    const tabletAdedi = adet && (adet[2] === "EFF" || ["FTBT", "FTB", "FT", "TB", "TAB", "TABLET", "T", "CAP", "KAP", "CA", "DRJ", "DRG"].includes(adet[2]) || (adet[2] === "F" && sekil === "Film tablet"))
+      ? Number(adet[1]) : 0;
+    return { sekil, miktar, adet: tabletAdedi };
   }
 
   function renderTablo() {
