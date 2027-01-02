@@ -17,6 +17,7 @@
   let scanInterval = null;
   let aktifDetayId = null;
   let sonKareOzeti = "";
+  let fiyatAramaZamanlayici = null; // Fiyat araması için zamanlayıcı eklendi
 
   const getEl = (id) => document.getElementById(id);
   const el = {
@@ -66,7 +67,8 @@
     detayModal: getEl("detayModal"),
     detayBaslik: getEl("detayBaslik"),
     detayKapatBtn: getEl("detayKapatBtn"),
-    detayBilgiler: getEl("detayBilgiler")
+    detayBilgiler: getEl("detayBilgiler"),
+    sktInput: getEl("sktInput") || getEl("skt") // SKT inputu referansı
   };
 
   // --- TİTREŞİM (HAPTIC) ---
@@ -184,13 +186,27 @@
     }) + " ₺";
   }
 
+  // --- İSİM YAZARKEN OTOMATİK FİYAT BULUCU ---
+  async function fiyatOtoDoldur() {
+    if (!el.ilacAd || !el.ilacFiyat) return;
+    const ad = el.ilacAd.value.trim();
+    if (!ad) return;
+
+    const fiyat = await hibritFiyatBul(ad);
+    if (fiyat !== null) {
+      el.ilacFiyat.value = fiyat;
+    }
+  }
+
   async function hibritFiyatBul(ad) {
     if (!ad) return null;
     const nAd = norm(ad);
+    // Önce eldeki referans listeden tam isim veya başlangıç ismiyle ara
     const ref = referansIlaclar.find((i) => nAd.includes(norm(i.ad)) || norm(i.ad).includes(nAd.split(" ")[0]));
     if (ref && ref.fiyat !== undefined && ref.fiyat !== null) {
       return Number(ref.fiyat);
     }
+    // Bulamazsa API'ye sor
     try {
       const yanit = await fetch(`${FIYAT_API_URL}?q=${encodeURIComponent(ad)}`);
       if (yanit.ok) {
@@ -281,6 +297,7 @@
       doldurulanlar.push(`Bitiş Tarihi (${formatTarih(bulunanBitis)})`);
     }
 
+    // OCR sonrası fiyatı da otomatik çekelim
     if (el.ilacAd.value) {
       const fiyat = await hibritFiyatBul(el.ilacAd.value);
       if (fiyat !== null) {
@@ -293,37 +310,43 @@
     return doldurulanlar;
   }
 
-  // --- BARKOD / GS1 İTS PARSER ---
+  // --- BARKOD & KAREKOD (GS1 İTS) PARSER ---
   function barkodParserIleDoldur(hamKod) {
     const temiz = (hamKod || "").trim();
-    const gs1Match = temiz.match(/^01(\d{14}).*?17(\d{6}).*?10([^\x1d]+)/);
     let gtin = "";
     let sktIso = "";
 
-    if (gs1Match) {
-      gtin = gs1Match[1].replace(/^0+/, "");
-      sktIso = `20${gs1Match[2].slice(0, 2)}-${gs1Match[2].slice(2, 4)}-${gs1Match[2].slice(4, 6)}`;
+    // Karekod (DataMatrix) Analizi
+    if (temiz.startsWith("01") && temiz.length >= 16) {
+      gtin = temiz.substring(2, 16).replace(/^0+/, ""); 
+      const sktIndex = temiz.indexOf("17", 16);
+      if (sktIndex !== -1) {
+        const yy = temiz.substring(sktIndex + 2, sktIndex + 4);
+        const mm = temiz.substring(sktIndex + 4, sktIndex + 6);
+        const dd = temiz.substring(sktIndex + 6, sktIndex + 8);
+        sktIso = `20${yy}-${mm}-${dd}`;
+      }
     } else {
-      const itsEslesme = temiz.match(/^010?(\d{13})/);
-      gtin = itsEslesme ? itsEslesme[1] : temiz.replace(/\D/g, "");
+      // Standart Barkod
+      gtin = temiz.replace(/\D/g, "").replace(/^0+/, "");
     }
 
-    const ref = referansIlaclar.find((r) => r.barkod && (norm(r.barkod) === norm(gtin)));
+    const ref = referansIlaclar.find((r) => (r.barkod || "").replace(/^0+/, "") === gtin);
+    
     if (ref) {
+      tetikleTitresem(200);
       el.ilacAd.value = ref.ad;
-      if (ref.gunlukDoz) el.gunlukDoz.value = ref.gunlukDoz;
-      if (ref.acTok) el.acTok.value = ref.acTok;
-      if (ref.not) el.kullanimNot.value = ref.not;
-      if (sktIso) {
-        el.kullanimNot.value = (el.kullanimNot.value ? el.kullanimNot.value + " " : "") + `(SKT: ${formatTarih(sktIso)})`;
-      }
+      if (el.ilacFiyat) el.ilacFiyat.value = ref.fiyat || "";
+      if (sktIso && el.sktInput) el.sktInput.value = sktIso; // SKT'yi doldur
+      
+      canliBarkodKapat();
       canliKontrolGuncelle();
       return true;
     }
     return false;
   }
 
-  // --- CANLI OTOMATİK OKUMA DÖNGÜSÜ ---
+  // --- CANLI OKUMA DÖNGÜSÜ ---
   async function canliOkumaDongusu() {
     if (!isScanning || !el.barkodVideo) return;
     try {
@@ -353,8 +376,6 @@
             const kod = sonuclar[0].rawValue;
             if (kod && barkodParserIleDoldur(kod)) {
               tetikleTitresem(150);
-              canliBarkodKapat();
-              await ozelBilgi("Barkod/Karekod başarıyla okundu!", "Başarılı");
               return;
             }
           }
@@ -369,7 +390,6 @@
           if (alanlar.length > 0) {
             tetikleTitresem(200);
             canliBarkodKapat();
-            await ozelBilgi(`Etiket okundu! Doldurulanlar: ${alanlar.join(", ")}`, "Başarılı");
             return;
           }
         }
@@ -393,16 +413,17 @@
   }
 
   async function canliBarkodBaslat() {
+    sonKareOzeti = ""; // Her başlatıldığında hafızayı sıfırla!
     if (!navigator.mediaDevices?.getUserMedia) {
       await ozelBilgi("Tarayıcınız kamera erişimini desteklemiyor.", "Kamera Hatası");
       return;
     }
     if (el.barkodKameraModal) el.barkodKameraModal.hidden = false;
-    if (el.barkodKameraDurum) el.barkodKameraDurum.textContent = "Kamera başlatılıyor, etiket veya barkodu orta hizaya tutun...";
+    if (el.barkodKameraDurum) el.barkodKameraDurum.textContent = "Kamera başlatılıyor...";
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        video: { facingMode: { ideal: "environment" } },
         audio: false
       });
       window.localStream = stream;
@@ -412,10 +433,10 @@
       }
       isScanning = true;
       if (scanInterval) clearInterval(scanInterval);
-      scanInterval = setInterval(canliOkumaDongusu, 2800);
+      scanInterval = setInterval(canliOkumaDongusu, 1500);
     } catch (err) {
       canliBarkodKapat();
-      await ozelBilgi("Kameraya erişilemedi. Tarayıcı izinlerini kontrol edin.", "Kamera Hatası");
+      await ozelBilgi("Kameraya erişilemedi.", "Kamera Hatası");
     }
   }
 
@@ -432,15 +453,12 @@
 
       const kapat = (sonuc) => {
         el.ozelModal.hidden = true;
-        el.modalOnayBtn.removeEventListener("click", onOnay);
-        if (el.modalIptalBtn) el.modalIptalBtn.removeEventListener("click", onIptal);
+        el.modalOnayBtn.onclick = null;
+        if (el.modalIptalBtn) el.modalIptalBtn.onclick = null;
         resolve(sonuc);
       };
-      const onOnay = () => kapat(true);
-      const onIptal = () => kapat(false);
-
-      el.modalOnayBtn.addEventListener("click", onOnay);
-      if (el.modalIptalBtn) el.modalIptalBtn.addEventListener("click", onIptal);
+      el.modalOnayBtn.onclick = () => kapat(true);
+      if (el.modalIptalBtn) el.modalIptalBtn.onclick = () => kapat(false);
     });
   }
 
@@ -463,18 +481,14 @@
     try {
       const m = JSON.parse(localStorage.getItem(STORAGE_KEY_MEDS) || "[]");
       ilaclar = Array.isArray(m) ? m : [];
-    } catch {
-      ilaclar = [];
-    }
+    } catch { ilaclar = []; }
     const esik = Number(localStorage.getItem(STORAGE_KEY_THRESHOLD));
     kritikEsik = !Number.isNaN(esik) && esik >= 1 ? esik : 5;
     if (el.kritikEsikInput) el.kritikEsikInput.value = kritikEsik;
     try {
       const d = JSON.parse(localStorage.getItem(STORAGE_KEY_DOSE_LOG) || "{}");
       dozDurumu = d && typeof d === "object" ? d : {};
-    } catch {
-      dozDurumu = {};
-    }
+    } catch { dozDurumu = {}; }
   }
 
   async function jsonVeritabaniniYukle() {
@@ -489,45 +503,39 @@
       etkilesimKurallari = [];
     }
     if (el.ilacOneriListesi) {
-      el.ilacOneriListesi.innerHTML = referansIlaclar
-        .map((i) => `<option value="${escapeHtml(i.ad)}">${escapeHtml(i.etkenMadde)}</option>`)
+      el.ilacOneriListesi.innerHTML = referansIlaclar.slice(0, 1000)
+        .map((i) => `<option value="${escapeHtml(i.ad)}">`)
         .join("");
     }
   }
 
   async function ornekleriYukle() {
     if (referansIlaclar.length === 0) {
-      await ozelBilgi("ilaclar.json yüklenemedi. Lütfen uygulamayı yerel sunucu ile açın.", "Hata");
+      await ozelBilgi("ilaclar.json yüklenemedi.", "Hata");
       return;
     }
     const mevcutAdlar = new Set(ilaclar.map((i) => norm(i.ad)));
     let eklenen = 0;
-    for (const ref of referansIlaclar) {
+    for (const ref of referansIlaclar.slice(0, 10)) {
       if (!mevcutAdlar.has(norm(ref.ad))) {
         ilaclar.push({
-          id: ref.id + "-" + Date.now() + Math.floor(Math.random() * 1000),
+          id: "ilc-" + Date.now() + Math.random(),
           ad: ref.ad,
-          etkenMadde: ref.etkenMadde,
-          toplamTablet: Number(ref.toplamTablet) || 20,
-          gunlukDoz: Number(ref.gunlukDoz) || 1,
-          saatler: Array.isArray(ref.saatler) && ref.saatler.length ? [...ref.saatler] : ["08:00"],
-          acTok: ref.acTok || "Tok",
-          fiyat: ref.fiyat ?? null,
-          foto: "",
-          skt: ref.skt || "",
-          barkod: ref.barkod || "",
-          not: ref.not || "",
-          icilenSayi: 0,
-          sonAlimZamani: null
+          toplamTablet: 20,
+          gunlukDoz: 1,
+          saatler: ["09:00"],
+          acTok: "Tok",
+          fiyat: ref.fiyat,
+          skt: "",
+          barkod: ref.barkod,
+          icilenSayi: 0
         });
         eklenen++;
       }
     }
     kaydet();
     renderAll();
-    tetikleTitresem(100);
-    if (eklenen === 0) await ozelBilgi("Tüm örnek ilaçlar zaten listenizde mevcut.", "Bilgi");
-    else await ozelBilgi(`${eklenen} örnek ilaç başarıyla eklendi.`, "Başarılı");
+    await ozelBilgi(`${eklenen} örnek eklendi.`);
   }
 
   function stokEslesmesiBul(ad, barkod) {
@@ -540,16 +548,12 @@
   function canliKontrolGuncelle() {
     if (!el.ilacAd || !el.canliKontrolKutusu) return;
     const ad = el.ilacAd.value;
-    const kutular = [];
     const eslesen = stokEslesmesiBul(ad, "");
     if (eslesen) {
-      kutular.push(
-        `<div class="alert alert-warning">
-          <span><strong>Evde Mevcut:</strong> "${escapeHtml(eslesen.ad)}" ilacından evde şu an <strong>${eslesen.toplamTablet} tablet</strong> mevcut.</span>
-        </div>`
-      );
+      el.canliKontrolKutusu.innerHTML = `<div class="alert alert-warning">Evde <strong>${eslesen.toplamTablet}</strong> adet mevcut.</div>`;
+    } else {
+      el.canliKontrolKutusu.innerHTML = "";
     }
-    el.canliKontrolKutusu.innerHTML = kutular.join("");
   }
 
   function referansOtoDoldur() {
@@ -557,51 +561,34 @@
     const nAd = norm(el.ilacAd.value);
     const ref = referansIlaclar.find((i) => norm(i.ad) === nAd);
     if (ref) {
-      if (ref.gunlukDoz && el.gunlukDoz) el.gunlukDoz.value = ref.gunlukDoz;
-      if (ref.acTok && el.acTok) el.acTok.value = ref.acTok;
-      if (ref.not && el.kullanimNot && !el.kullanimNot.value) el.kullanimNot.value = ref.not;
+        if (el.ilacFiyat) el.ilacFiyat.value = ref.fiyat || "";
+        if (ref.barkod) el.kullanimNot.value = "Barkod: " + ref.barkod;
     }
     canliKontrolGuncelle();
   }
 
   async function ilacEkle(e) {
     e.preventDefault();
-    if (!el.ilacAd || !el.toplamTablet || !el.gunlukDoz) return;
+    if (!el.ilacAd || !el.toplamTablet) return;
     const ad = el.ilacAd.value.trim();
-    if (!ad) {
-      await ozelBilgi("Lütfen en azından ilaç adını girin veya kamerayla etiket taratın.", "Eksik Bilgi");
-      return;
-    }
-    const toplamTablet = Math.max(0, Number(el.toplamTablet.value) || 20);
-    const gunlukDoz = Math.max(1, Number(el.gunlukDoz.value) || 1);
-    const acTok = el.acTok ? el.acTok.value : "Tok";
-    const not = el.kullanimNot ? el.kullanimNot.value.trim() : "";
-    const fiyat = await hibritFiyatBul(ad);
+    if (!ad) return;
 
     const yeni = {
       id: "ilc-" + Date.now(),
       ad,
-      etkenMadde: "",
-      barkod: "",
-      toplamTablet,
-      gunlukDoz,
-      saatler: dozSayisinaGoreSaatUret(gunlukDoz),
-      acTok,
-      fiyat,
-      foto: "",
-      skt: "",
-      not,
-      icilenSayi: 0,
-      sonAlimZamani: null
+      toplamTablet: Number(el.toplamTablet.value) || 20,
+      gunlukDoz: Number(el.gunlukDoz.value) || 1,
+      saatler: dozSayisinaGoreSaatUret(el.gunlukDoz.value),
+      acTok: el.acTok.value,
+      fiyat: el.ilacFiyat.value,
+      skt: el.sktInput ? el.sktInput.value : "",
+      icilenSayi: 0
     };
     ilaclar.unshift(yeni);
     kaydet();
-    tetikleTitresem(120);
     el.ilacForm.reset();
-    if (el.toplamTablet) el.toplamTablet.value = 20;
-    if (el.gunlukDoz) el.gunlukDoz.value = 1;
-    if (el.canliKontrolKutusu) el.canliKontrolKutusu.innerHTML = "";
     renderAll();
+    tetikleTitresem(120);
   }
 
   function ilaciAldim(id, dozAnahtari = null) {
@@ -609,319 +596,113 @@
     if (!ilac) return;
     if (ilac.toplamTablet > 0) ilac.toplamTablet -= 1;
     ilac.icilenSayi = (ilac.icilenSayi || 0) + 1;
-    const simdi = new Date();
-    const saatMetin = simdi.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
-    const tarihMetin = simdi.toLocaleDateString("tr-TR");
-    ilac.sonAlimZamani = `${tarihMetin} ${saatMetin}`;
     if (dozAnahtari) {
       const gun = bugunKey();
       if (!dozDurumu[gun]) dozDurumu[gun] = {};
-      dozDurumu[gun][dozAnahtari] = {
-        ...(dozDurumu[gun][dozAnahtari] || {}),
-        alindi: true,
-        alinanSaat: saatMetin
-      };
+      dozDurumu[gun][dozAnahtari] = { alindi: true, saat: new Date().toLocaleTimeString() };
     }
-    tetikleTitresem(90);
     kaydet();
     renderAll();
+    tetikleTitresem(90);
   }
 
-  function dozuErtele(dozAnahtari, dakikaEkle) {
+  function dozuErtele(dozAnahtari, dk) {
     const gun = bugunKey();
     if (!dozDurumu[gun]) dozDurumu[gun] = {};
-    const mevcut = dozDurumu[gun][dozAnahtari] || {};
-    const simdi = new Date();
-    const simdiDk = simdi.getHours() * 60 + simdi.getMinutes();
-    const bazSaat = mevcut.ertelenenSaat || dozAnahtari.split("|")[1];
-    const bazDk = saatToDakika(bazSaat);
-    const baslangic = bazDk !== null && bazDk >= simdiDk ? bazDk : simdiDk;
-    dozDurumu[gun][dozAnahtari] = {
-      ...mevcut,
-      ertelenenSaat: dakikaToSaat(baslangic + dakikaEkle),
-      alindi: false
-    };
-    tetikleTitresem(50);
+    const bazSaat = dozAnahtari.split("|")[1];
+    dozDurumu[gun][dozAnahtari] = { ertelenenSaat: dakikaToSaat(saatToDakika(bazSaat) + dk) };
     kaydet();
     renderAll();
   }
 
   async function tumIlaclariKaldir() {
-    if (ilaclar.length === 0) return await ozelBilgi("Kaldırılacak ilaç bulunmuyor.", "Liste Boş");
-    const onay = await ozelOnay(
-      `Tüm ilaçları (${ilaclar.length} adet) listeden kaldırmak istediğinize emin misiniz?`,
-      "Tüm İlaçları Kaldır"
-    );
-    if (!onay) return;
-    ilaclar = [];
-    dozDurumu = {};
-    kaydet();
-    renderAll();
-    tetikleTitresem(200);
+    if (await ozelOnay("Tüm liste silinsin mi?")) {
+      ilaclar = []; dozDurumu = {}; kaydet(); renderAll();
+    }
   }
 
   async function ilacSil(id) {
-    const ilac = ilaclar.find((i) => i.id === id);
-    if (!ilac) return;
-    const onay = await ozelOnay(`"${ilac.ad}" ilacını listeden silmek istediğinize emin misiniz?`, "İlacı Sil");
-    if (!onay) return;
-    ilaclar = ilaclar.filter((i) => i.id !== id);
-    kaydet();
-    renderAll();
-    tetikleTitresem(100);
+    if (await ozelOnay("Bu ilacı silmek istediğinize emin misiniz?")) {
+      ilaclar = ilaclar.filter(i => i.id !== id);
+      kaydet();
+      renderAll();
+    }
   }
 
   // --- RENDER ---
   function getBugunDozlari() {
     const gun = bugunKey();
     const kayitlar = dozDurumu[gun] || {};
-    const simdi = new Date();
-    const simdiDk = simdi.getHours() * 60 + simdi.getMinutes();
+    const simdiDk = new Date().getHours() * 60 + new Date().getMinutes();
     const liste = [];
-    for (const ilac of ilaclar) {
-      for (const saat of ilac.saatler || []) {
+    ilaclar.forEach(ilac => {
+      (ilac.saatler || ["09:00"]).forEach(saat => {
         const anahtar = `${ilac.id}|${saat}`;
         const durum = kayitlar[anahtar] || {};
         const hedefSaat = durum.ertelenenSaat || saat;
-        const hedefDk = saatToDakika(hedefSaat) ?? 0;
-        const alindi = Boolean(durum.alindi);
-        const kacirildi = !alindi && hedefDk < simdiDk;
-        liste.push({ ilac, anahtar, planlananSaat: saat, hedefSaat, hedefDk, alindi, alinanSaat: durum.alinanSaat || null, kacirildi, ertelendi: Boolean(durum.ertelenenSaat) });
-      }
-    }
-    liste.sort((a, b) => a.hedefDk - b.hedefDk);
-    return liste;
+        const hedefDk = saatToDakika(hedefSaat);
+        liste.push({ ilac, anahtar, planlananSaat: saat, hedefSaat, alindi: !!durum.alindi, kacirildi: !durum.alindi && hedefDk < simdiDk });
+      });
+    });
+    return liste.sort((a,b) => saatToDakika(a.hedefSaat) - saatToDakika(b.hedefSaat));
   }
 
   function renderUstBilgiVeUyarilar(dozListesi) {
-    const kritikSayi = ilaclar.filter((i) => i.toplamTablet <= kritikEsik).length;
-    const sktUyariSayi = ilaclar.filter((i) => {
-      const s = sktDurumu(i.skt).kod;
-      return s === "yakin" || s === "gecmis";
-    }).length;
-    const kalanDozSayi = dozListesi.filter((d) => !d.alindi).length;
+    const kritik = ilaclar.filter(i => i.toplamTablet <= kritikEsik).length;
     if (el.statToplamIlac) el.statToplamIlac.textContent = ilaclar.length;
-    if (el.statKritikStok) el.statKritikStok.textContent = kritikSayi;
-    if (el.statSktUyari) el.statSktUyari.textContent = sktUyariSayi;
-    if (el.statKalanDoz) el.statKalanDoz.textContent = kalanDozSayi;
-    const uyarilar = [];
-    for (const ilac of ilaclar) {
-      if (ilac.toplamTablet <= kritikEsik) {
-        uyarilar.push(`<div class="alert alert-warning"><span><strong>Kritik Stok:</strong> ${escapeHtml(ilac.ad)} için yalnızca <strong>${ilac.toplamTablet} tablet</strong> kaldı.</span></div>`);
-      }
-      const s = sktDurumu(ilac.skt);
-      if (s.kod === "gecmis") {
-        uyarilar.push(`<div class="alert alert-danger"><span><strong>SKT Geçmiş:</strong> ${escapeHtml(ilac.ad)} (${formatTarih(ilac.skt)}) kullanım süresini doldurmuş.</span></div>`);
-      } else if (s.kod === "yakin") {
-        uyarilar.push(`<div class="alert alert-warning"><span><strong>SKT Yaklaşıyor:</strong> ${escapeHtml(ilac.ad)} (${formatTarih(ilac.skt)}) — ${s.etiket}.</span></div>`);
-      }
-    }
-    if (el.genelUyarilar) el.genelUyarilar.innerHTML = uyarilar.slice(0, 6).join("");
+    if (el.statKritikStok) el.statKritikStok.textContent = kritik;
+    if (el.statKalanDoz) el.statKalanDoz.textContent = dozListesi.filter(d => !d.alindi).length;
   }
 
   function renderHatirlatici(dozListesi) {
     if (!el.hatirlaticiListesi) return;
-    if (dozListesi.length === 0) {
-      el.hatirlaticiListesi.innerHTML = `<div class="empty-state">Bugün için planlanmış doz bulunmuyor.</div>`;
-      return;
-    }
-    el.hatirlaticiListesi.innerHTML = dozListesi.map((d) => {
-      const sinif = d.alindi ? "done" : d.kacirildi ? "missed" : "";
-      const durumRozet = d.alindi
-        ? `<span class="badge badge-green">Alındı${d.alinanSaat ? " • " + escapeHtml(d.alinanSaat) : ""}</span>`
-        : d.kacirildi
-        ? `<span class="badge badge-yellow">Gecikti</span>`
-        : `<span class="badge badge-green">Planlı</span>`;
-      const saatNotu = d.ertelendi ? `${d.hedefSaat} (ertelendi)` : d.hedefSaat;
-      return `
-        <div class="reminder-item ${sinif}">
-          <div class="reminder-top">
-            <div>
-              <div class="reminder-title">${escapeHtml(d.ilac.ad)}</div>
-              <div class="reminder-meta">${escapeHtml(saatNotu)} • ${escapeHtml(d.ilac.acTok)} karnına</div>
-            </div>
-            ${durumRozet}
-          </div>
-          ${
-            d.alindi
-              ? ""
-              : `<div class="reminder-actions">
-                  <button type="button" class="btn btn-primary btn-sm" data-action="take-dose" data-id="${escapeHtml(d.ilac.id)}" data-key="${escapeHtml(d.anahtar)}" ${d.ilac.toplamTablet <= 0 ? "disabled" : ""}>İlacı Aldım</button>
-                  <button type="button" class="btn btn-secondary btn-sm" data-action="snooze-dose" data-key="${escapeHtml(d.anahtar)}" data-min="30">+30 dk Ertele</button>
-                  <button type="button" class="btn btn-ghost btn-sm" data-action="snooze-dose" data-key="${escapeHtml(d.anahtar)}" data-min="120">+2 Saat Kaydır</button>
-                </div>`
-          }
-        </div>`;
-    }).join("");
+    el.hatirlaticiListesi.innerHTML = dozListesi.map(d => `
+      <div class="reminder-item ${d.alindi ? 'done' : ''}">
+        <div class="reminder-top">
+          <div><strong>${d.ilac.ad}</strong><br><small>${d.hedefSaat}</small></div>
+          <button class="btn btn-sm btn-primary" onclick="window.takeDose('${d.ilac.id}', '${d.anahtar}')" ${d.alindi ? 'disabled' : ''}>Aldım</button>
+        </div>
+      </div>
+    `).join("");
   }
 
   function renderTablo() {
-    if (!el.ilacTabloGovde || !el.bosListeMesaj) return;
+    if (!el.ilacTabloGovde) return;
     const arama = el.aramaInput ? norm(el.aramaInput.value) : "";
-    const filtre = el.filtreSelect ? el.filtreSelect.value : "tumu";
-    const filtrelenmis = ilaclar.filter((i) => {
-      const aramaUyuyor = !arama || norm(i.ad).includes(arama);
-      if (!aramaUyuyor) return false;
-      if (filtre === "kritik") return i.toplamTablet <= kritikEsik;
-      return true;
-    });
-    el.bosListeMesaj.hidden = filtrelenmis.length > 0;
-    el.ilacTabloGovde.innerHTML = filtrelenmis.map((i) => {
-      const stokKritik = i.toplamTablet <= kritikEsik;
-      return `
-        <tr>
-          <td><div class="med-name">${escapeHtml(i.ad)}</div></td>
-          <td><span class="price-text">${escapeHtml(formatFiyat(i.fiyat))}</span></td>
-          <td><strong>${i.toplamTablet}</strong> tablet${stokKritik ? `<br /><span class="badge badge-red">Kritik Stok</span>` : ""}</td>
-          <td><div>Günde ${i.gunlukDoz}x</div>${i.not ? `<div class="med-sub">${escapeHtml(i.not)}</div>` : ""}</td>
-          <td>${escapeHtml(i.acTok)}</td>
-          <td><div>İçilen: <strong>${i.icilenSayi || 0}</strong></div><div class="med-sub">Son: ${escapeHtml(i.sonAlimZamani || "-")}</div></td>
-          <td class="no-print">
-            <div class="action-cell">
-              <button type="button" class="btn btn-primary btn-sm" data-action="take" data-id="${escapeHtml(i.id)}" ${i.toplamTablet <= 0 ? "disabled" : ""}>İlacı Aldım</button>
-              <button type="button" class="btn btn-secondary btn-sm" data-action="more" data-id="${escapeHtml(i.id)}">Detay</button>
-              <button type="button" class="btn btn-danger-ghost" data-action="delete" data-id="${escapeHtml(i.id)}">Sil</button>
-            </div>
-          </td>
-        </tr>`;
-    }).join("");
+    el.ilacTabloGovde.innerHTML = ilaclar.filter(i => norm(i.ad).includes(arama)).map(i => `
+      <tr>
+        <td>${i.ad}</td>
+        <td>${formatFiyat(i.fiyat)}</td>
+        <td>${i.toplamTablet}</td>
+        <td>${i.acTok}</td>
+        <td><button class="btn btn-danger btn-sm" onclick="window.deleteMed('${i.id}')">Sil</button></td>
+      </tr>
+    `).join("");
   }
 
   function renderAll() {
-    const simdi = new Date();
-    const tarihMetni = simdi.toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
-    if (el.bugunTarihMetin) el.bugunTarihMetin.textContent = tarihMetni;
-    if (el.raporTarihi) {
-      el.raporTarihi.textContent = `${tarihMetni} ${simdi.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}`;
-    }
-    const dozListesi = getBugunDozlari();
-    renderUstBilgiVeUyarilar(dozListesi);
-    renderHatirlatici(dozListesi);
+    const dozlar = getBugunDozlari();
+    renderUstBilgiVeUyarilar(dozlar);
+    renderHatirlatici(dozlar);
     renderTablo();
-    canliKontrolGuncelle();
   }
 
-  function detayModalAc(id) {
-    const ilac = ilaclar.find((i) => i.id === id);
-    if (!ilac || !el.detayModal) return;
-    aktifDetayId = id;
-    if (el.detayBaslik) el.detayBaslik.textContent = ilac.ad;
-    if (el.detayBilgiler) {
-      el.detayBilgiler.innerHTML = `
-        <div class="detail-item"><div class="detail-label">Fiyat</div><div class="detail-val price-text">${escapeHtml(formatFiyat(ilac.fiyat))}</div></div>
-        <div class="detail-item"><div class="detail-label">Kalan Stok</div><div class="detail-val">${ilac.toplamTablet} tablet</div></div>
-        <div class="detail-item"><div class="detail-label">Günlük Doz</div><div class="detail-val">Günde ${ilac.gunlukDoz}x</div></div>
-        <div class="detail-item"><div class="detail-label">Aç / Tok</div><div class="detail-val">${escapeHtml(ilac.acTok)}</div></div>
-        <div class="detail-item"><div class="detail-label">Toplam İçilen</div><div class="detail-val">${ilac.icilenSayi || 0}</div></div>
-        <div class="detail-item"><div class="detail-label">Son Alım</div><div class="detail-val">${escapeHtml(ilac.sonAlimZamani || "-")}</div></div>
-        ${
-          ilac.not
-            ? `<div class="detail-item detail-item-full"><div class="detail-label">Kullanım Rutini / Not</div><div class="detail-val">${escapeHtml(ilac.not)}</div></div>`
-            : ""
-        }`;
-    }
-    el.detayModal.hidden = false;
-  }
-
-  function detayModalKapat() {
-    if (el.detayModal) el.detayModal.hidden = true;
-    aktifDetayId = null;
-  }
-
+  // --- EVENTS ---
   function bindEvents() {
-    if (el.ilacForm) el.ilacForm.addEventListener("submit", ilacEkle);
-    if (el.ilacAd) {
-      el.ilacAd.addEventListener("input", canliKontrolGuncelle);
-      el.ilacAd.addEventListener("change", referansOtoDoldur);
-    }
-    if (el.btnFormTemizle) {
-      el.btnFormTemizle.addEventListener("click", () => {
-        el.ilacForm.reset();
-        if (el.toplamTablet) el.toplamTablet.value = 20;
-        if (el.gunlukDoz) el.gunlukDoz.value = 1;
-        if (el.canliKontrolKutusu) el.canliKontrolKutusu.innerHTML = "";
-      });
-    }
-
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") {
-        if (el.ozelModal && !el.ozelModal.hidden) { el.ozelModal.hidden = true; e.preventDefault(); }
-        if (el.detayModal && !el.detayModal.hidden) { detayModalKapat(); e.preventDefault(); }
-        if (el.barkodKameraModal && !el.barkodKameraModal.hidden) { canliBarkodKapat(); e.preventDefault(); }
-        return;
-      }
-      if (e.key === "s" && (e.ctrlKey || e.metaKey)) {
-        e.preventDefault();
-        if (el.ilacForm) ilacEkle(e);
-      }
+    el.ilacForm?.addEventListener("submit", ilacEkle);
+    el.ilacAd?.addEventListener("input", () => {
+      canliKontrolGuncelle();
+      clearTimeout(fiyatAramaZamanlayici);
+      fiyatAramaZamanlayici = setTimeout(fiyatOtoDoldur, 700); // İsim yazarken fiyat ara
     });
-
-    if (el.detayKapatBtn) el.detayKapatBtn.addEventListener("click", detayModalKapat);
-    if (el.detayModal) el.detayModal.addEventListener("click", (e) => { if (e.target === el.detayModal) detayModalKapat(); });
-    if (el.kritikEsikInput) {
-      el.kritikEsikInput.addEventListener("change", () => {
-        const val = Number(el.kritikEsikInput.value);
-        kritikEsik = !Number.isNaN(val) && val >= 1 ? val : 5;
-        el.kritikEsikInput.value = kritikEsik;
-        kaydet();
-        renderAll();
-      });
-    }
-    if (el.btnOrnekYukle) el.btnOrnekYukle.addEventListener("click", ornekleriYukle);
-    if (el.btnRaporYazdir) el.btnRaporYazdir.addEventListener("click", () => window.print());
-    if (el.btnTumunuSil) el.btnTumunuSil.addEventListener("click", tumIlaclariKaldir);
-    if (el.aramaInput) el.aramaInput.addEventListener("input", renderTablo);
-    if (el.filtreSelect) el.filtreSelect.addEventListener("change", renderTablo);
-    if (el.btnCanliBarkod) el.btnCanliBarkod.addEventListener("click", canliBarkodBaslat);
-    if (el.barkodKameraKapatBtn) el.barkodKameraKapatBtn.addEventListener("click", canliBarkodKapat);
-    if (el.barkodKameraModal) {
-      el.barkodKameraModal.addEventListener("click", (e) => { if (e.target === el.barkodKameraModal) canliBarkodKapat(); });
-    }
-
-    if (el.etiketFotoInput) {
-      el.etiketFotoInput.addEventListener("change", async (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (!file) return;
-        if (typeof Tesseract === "undefined") return await ozelBilgi("Tesseract OCR kütüphanesi yüklenemedi.", "Hata");
-        if (el.ocrDurum) { el.ocrDurum.hidden = false; el.ocrDurum.textContent = "Etiket okunuyor..."; }
-        try {
-          const sonuc = await Tesseract.recognize(file, "tur");
-          const metin = (sonuc && sonuc.data && sonuc.data.text ? sonuc.data.text : "").trim();
-          if (metin) {
-            const alanlar = await ocrMetniniFormaAktar(metin);
-            if (el.ocrDurum) el.ocrDurum.textContent = `Doldurulanlar: ${alanlar.join(", ")}`;
-            tetikleTitresem(120);
-          } else if (el.ocrDurum) {
-            el.ocrDurum.textContent = "Metin okunamadı.";
-          }
-        } catch (err) {
-          if (el.ocrDurum) el.ocrDurum.textContent = "Tarama hatası.";
-        } finally {
-          el.etiketFotoInput.value = "";
-        }
-      });
-    }
-
-    if (el.ilacTabloGovde) {
-      el.ilacTabloGovde.addEventListener("click", (e) => {
-        const btn = e.target.closest("button[data-action]");
-        if (!btn) return;
-        const action = btn.dataset.action;
-        const id = btn.dataset.id;
-        if (action === "take") ilaciAldim(id);
-        if (action === "more") detayModalAc(id);
-        if (action === "delete") ilacSil(id);
-      });
-    }
-    if (el.hatirlaticiListesi) {
-      el.hatirlaticiListesi.addEventListener("click", (e) => {
-        const btn = e.target.closest("button[data-action]");
-        if (!btn) return;
-        const action = btn.dataset.action;
-        if (action === "take-dose") ilaciAldim(btn.dataset.id, btn.dataset.key);
-        else if (action === "snooze-dose") dozuErtele(btn.dataset.key, Number(btn.dataset.min) || 30);
-      });
-    }
+    el.ilacAd?.addEventListener("change", referansOtoDoldur);
+    el.btnCanliBarkod?.addEventListener("click", canliBarkodBaslat);
+    el.barkodKameraKapatBtn?.addEventListener("click", canliBarkodKapat);
+    el.btnTumunuSil?.addEventListener("click", tumIlaclariKaldir);
+    el.aramaInput?.addEventListener("input", renderTablo);
+    
+    window.takeDose = ilaciAldim;
+    window.deleteMed = ilacSil;
   }
 
   async function init() {
