@@ -15,9 +15,15 @@
 
   let isScanning = false;
   let scanInterval = null;
+  let codeReader = null;
+  let selectedDeviceId = "";
   let aktifDetayId = null;
   let sonKareOzeti = "";
   let fiyatAramaZamanlayici = null; // Fiyat araması için zamanlayıcı eklendi
+
+  if (typeof ZXing !== "undefined" && typeof ZXing.BrowserMultiFormatReader === "function") {
+    codeReader = new ZXing.BrowserMultiFormatReader();
+  }
 
   const getEl = (id) => document.getElementById(id);
   const el = {
@@ -310,40 +316,59 @@
     return doldurulanlar;
   }
 
-  // --- BARKOD & KAREKOD (GS1 İTS) PARSER ---
+  // --- BARKOD & KAREKOD (GS1 İTS) AYIKLAMA ---
+  function barkod14Hane(value) {
+    const digits = String(value ?? "").replace(/\D/g, "");
+    return digits ? digits.padStart(14, "0") : "";
+  }
+
+  function gs1SonKullanmaTarihi(raw) {
+    const parantezli = String(raw).match(/\(17\)(\d{6})/);
+    const compact = String(raw).replace(/^\]d2/i, "").replace(/[()\x1d]/g, "");
+    const ai01 = compact.match(/^01(\d{14})/);
+    if (!ai01) return { gtin: barkod14Hane(raw), sktIso: "" };
+
+    const gtin = ai01[1];
+    const afterGtin = compact.slice(16);
+    const tarih = parantezli?.[1] || afterGtin.match(/(?:^|\D)17(\d{6})/)?.[1] || "";
+    if (!tarih) return { gtin, sktIso: "" };
+
+    const year = 2000 + Number(tarih.slice(0, 2));
+    const month = Number(tarih.slice(2, 4));
+    let day = Number(tarih.slice(4, 6));
+    if (month < 1 || month > 12 || day > 31) return { gtin, sktIso: "" };
+    if (day === 0) day = new Date(year, month, 0).getDate();
+    const date = new Date(year, month - 1, day);
+    if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
+      return { gtin, sktIso: "" };
+    }
+    return {
+      gtin,
+      sktIso: `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`
+    };
+  }
+
   function barkodParserIleDoldur(hamKod) {
-    const temiz = (hamKod || "").trim();
-    let gtin = "";
-    let sktIso = "";
+    const raw = String(hamKod || "").trim();
+    if (!raw) return false;
+    const { gtin, sktIso } = gs1SonKullanmaTarihi(raw);
+    if (!gtin) return false;
 
-    // Karekod (DataMatrix) Analizi
-    if (temiz.startsWith("01") && temiz.length >= 16) {
-      gtin = temiz.substring(2, 16).replace(/^0+/, ""); 
-      const sktIndex = temiz.indexOf("17", 16);
-      if (sktIndex !== -1) {
-        const yy = temiz.substring(sktIndex + 2, sktIndex + 4);
-        const mm = temiz.substring(sktIndex + 4, sktIndex + 6);
-        const dd = temiz.substring(sktIndex + 6, sktIndex + 8);
-        sktIso = `20${yy}-${mm}-${dd}`;
-      }
-    } else {
-      // Standart Barkod
-      gtin = temiz.replace(/\D/g, "").replace(/^0+/, "");
+    const ref = referansIlaclar.find((item) => barkod14Hane(item.barkod) === gtin);
+    if (!ref) {
+      if (el.barkodKameraDurum) el.barkodKameraDurum.textContent = "Barkod okundu; ilaç listesinde eşleşme bulunamadı.";
+      return false;
     }
 
-    const ref = referansIlaclar.find((r) => (r.barkod || "").replace(/^0+/, "") === gtin);
-    
-    if (ref) {
-      tetikleTitresem(200);
-      el.ilacAd.value = ref.ad;
-      if (el.ilacFiyat) el.ilacFiyat.value = ref.fiyat || "";
-      if (sktIso && el.sktInput) el.sktInput.value = sktIso; // SKT'yi doldur
-      
-      canliBarkodKapat();
-      canliKontrolGuncelle();
-      return true;
-    }
-    return false;
+    tetikleTitresem(200);
+    if (el.ilacAd) el.ilacAd.value = ref.ad || "";
+    if (el.ilacFiyat && ref.fiyat !== null && ref.fiyat !== undefined) el.ilacFiyat.value = ref.fiyat;
+    if (sktIso && el.sktInput) el.sktInput.value = sktIso;
+    if (ref.firma && el.kullanimNot && !el.kullanimNot.value) el.kullanimNot.value = `Firma: ${ref.firma}`;
+
+    canliBarkodKapat();
+    canliKontrolGuncelle();
+    return true;
   }
 
   // --- CANLI OKUMA DÖNGÜSÜ ---
@@ -404,11 +429,17 @@
       clearInterval(scanInterval);
       scanInterval = null;
     }
+    if (codeReader) {
+      try { codeReader.reset(); } catch (err) {}
+    }
     if (window.localStream) {
       window.localStream.getTracks().forEach((t) => t.stop());
       window.localStream = null;
     }
-    if (el.barkodVideo) el.barkodVideo.srcObject = null;
+    if (el.barkodVideo?.srcObject) {
+      el.barkodVideo.srcObject.getTracks().forEach((track) => track.stop());
+      el.barkodVideo.srcObject = null;
+    }
     if (el.barkodKameraModal) el.barkodKameraModal.hidden = true;
   }
 
@@ -422,6 +453,23 @@
     if (el.barkodKameraDurum) el.barkodKameraDurum.textContent = "Kamera başlatılıyor...";
 
     try {
+      if (codeReader) {
+        const devices = await codeReader.listVideoInputDevices();
+        if (!devices.length) throw new Error("Kamera bulunamadı.");
+        const arkaKamera = devices.find((device) => /back|rear|environment|arka/i.test(device.label));
+        selectedDeviceId = (arkaKamera || devices[devices.length - 1]).deviceId;
+        if (el.barkodKameraDurum) el.barkodKameraDurum.textContent = "DataMatrix / EAN barkodu taranıyor...";
+        await codeReader.decodeFromVideoDevice(selectedDeviceId, el.barkodVideo, (result, err) => {
+          if (result) {
+            barkodParserIleDoldur(result.getText());
+          } else if (err && err.name !== "NotFoundException" && el.barkodKameraDurum) {
+            el.barkodKameraDurum.textContent = "Barkod taranıyor...";
+          }
+        });
+        return;
+      }
+
+      // ZXing CDN yüklenemezse mevcut kamera tarayıcısı devreye girer.
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: "environment" } },
         audio: false

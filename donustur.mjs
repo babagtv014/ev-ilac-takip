@@ -22,24 +22,35 @@ function clean(value) {
 function cleanBarcode(value) {
   let s = clean(value);
   if (!s) return "";
-  
-  if (s.includes("E+")) {
-    // 8,69E+12 gibi değerleri 8690000000000 formatına çevirir
-    return Number(s.replace(",", ".")).toLocaleString('fullwide', {useGrouping:false});
+
+  if (/^[\d.,]+E[+-]?\d+$/i.test(s)) {
+    const number = Number(s.replace(",", "."));
+    if (Number.isFinite(number)) s = number.toFixed(0);
   }
-  return s.replace(/\D/g, ""); // Sadece rakamları bırak
+
+  const digits = s.replace(/\D/g, "");
+  return digits ? digits.padStart(14, "0") : "";
 }
 
-// Türkçe formatındaki (229,98) fiyatları JS formatına (229.98) çevirir
+// Türkçe ve uluslararası fiyat yazımlarını sayıya çevirir.
 function parsePrice(value) {
-  let s = clean(value);
+  let s = clean(value).replace(/[^\d.,]/g, "");
   if (!s) return null;
 
-  // Virgülü noktaya çevir, binlik noktaları temizle
-  if (s.includes(",") && s.includes(".")) {
-    s = s.replace(/\./g, "").replace(",", ".");
-  } else if (s.includes(",")) {
-    s = s.replace(",", ".");
+  const comma = s.lastIndexOf(",");
+  const dot = s.lastIndexOf(".");
+  if (comma !== -1 && dot !== -1) {
+    const decimalIndex = Math.max(comma, dot);
+    const decimalDigits = s.length - decimalIndex - 1;
+    s = decimalDigits > 0 && decimalDigits <= 2
+      ? `${s.slice(0, decimalIndex).replace(/[.,]/g, "")}.${s.slice(decimalIndex + 1)}`
+      : s.replace(/[.,]/g, "");
+  } else if (comma !== -1 || dot !== -1) {
+    const decimalIndex = Math.max(comma, dot);
+    const decimalDigits = s.length - decimalIndex - 1;
+    s = decimalDigits > 0 && decimalDigits <= 2
+      ? `${s.slice(0, decimalIndex)}.${s.slice(decimalIndex + 1)}`
+      : s.replace(/[.,]/g, "");
   }
 
   const n = Number(s);
