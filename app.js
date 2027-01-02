@@ -372,6 +372,10 @@
     tetikleTitresem(200);
     if (el.ilacAd) el.ilacAd.value = ref.ad || "";
     if (el.ilacFiyat && ref.fiyat !== null && ref.fiyat !== undefined) el.ilacFiyat.value = ref.fiyat;
+    const urunFormu = ilacSekliBilgisiBul(ref.ad);
+    if (el.toplamTablet && urunFormu.adet && ["Film tablet", "Tablet", "Kapsül", "Draje"].includes(urunFormu.sekil)) {
+      el.toplamTablet.value = urunFormu.adet;
+    }
     if (sktIso && el.sktInput) el.sktInput.value = sktIso;
     if (ref.firma && el.kullanimNot && !el.kullanimNot.value) el.kullanimNot.value = `Firma: ${ref.firma}`;
 
@@ -619,8 +623,12 @@
     const nAd = norm(el.ilacAd.value);
     const ref = referansIlaclar.find((i) => norm(i.ad) === nAd);
     if (ref) {
-        if (el.ilacFiyat) el.ilacFiyat.value = ref.fiyat || "";
-        if (ref.barkod) el.kullanimNot.value = "Barkod: " + ref.barkod;
+      if (el.ilacFiyat) el.ilacFiyat.value = ref.fiyat ?? "";
+      const urunFormu = ilacSekliBilgisiBul(ref.ad);
+      if (el.toplamTablet && urunFormu.adet && ["Film tablet", "Tablet", "Kapsül", "Draje"].includes(urunFormu.sekil)) {
+        el.toplamTablet.value = urunFormu.adet;
+      }
+      if (ref.barkod && el.kullanimNot) el.kullanimNot.value = "Barkod: " + ref.barkod;
     }
     canliKontrolGuncelle();
   }
@@ -724,18 +732,60 @@
     `).join("");
   }
 
+  function ilacSekliBilgisiBul(ad) {
+    const adUpper = String(ad || "").toLocaleUpperCase("tr-TR");
+    const tokens = new Set(adUpper.match(/[A-ZÇĞİÖŞÜ]+/g) || []);
+    const has = (...values) => values.some((value) => tokens.has(value));
+    let sekil = "Belirtilmemiş";
+
+    if (has("FTB")) sekil = "Film tablet";
+    else if (has("TB", "TABLET", "EFV")) sekil = has("EFV") ? "Efervesan tablet" : "Tablet";
+    else if (has("CAP", "KAP", "KAPSÜL", "KAPSUL")) sekil = "Kapsül";
+    else if (has("DRJ", "DRAJE")) sekil = "Draje";
+    else if (has("SRP", "ŞURUP", "SURUP", "ELIX", "ELİKSİR")) sekil = "Şurup";
+    else if (has("SUS", "SUSP", "SÜSPANSİYON", "SUSPANSIYON")) sekil = "Süspansiyon";
+    else if (has("PULV", "TOZ")) sekil = "Toz";
+    else if (has("SASE", "SAŞE", "SACH")) sekil = "Saşe";
+    else if (has("SOL", "SOLÜSYON", "SOLUSYON")) sekil = "Çözelti";
+    else if (has("DAM", "DAMLA", "DROPS")) sekil = "Damla";
+    else if (has("SPREY", "SPR", "SPRAY", "AEROSOL")) sekil = "Sprey";
+    else if (has("POM", "POMAD", "POMAT", "OINT")) sekil = "Pomad";
+    else if (has("KRM", "KREM", "CREAM")) sekil = "Krem";
+    else if (has("JEL", "GEL")) sekil = "Jel";
+    else if (has("GRN", "GRANÜL", "GRANUL")) sekil = "Granül";
+    else if (has("AMP", "AMPU", "AMPULE")) sekil = "Ampul";
+    else if (has("FLK", "FLAKON", "VIAL")) sekil = "Flakon";
+    else if (has("OVUL", "OVÜL")) sekil = "Ovül";
+    else if (has("SUP", "SUPP", "SUPPOZİTUVAR", "SUPPOZITUVAR")) sekil = "Fitil";
+    else if (has("LOS", "LOSYON", "LOTION")) sekil = "Losyon";
+    else if (has("GARG", "GARGARA")) sekil = "Gargara";
+    else if (has("PASTİL", "PASTIL", "LOZ")) sekil = "Pastil";
+    else if (has("FLASTER", "PATCH")) sekil = "Flaster";
+
+    const adet = adUpper.match(/(?:^|\s)(\d{1,4})\s*(FTB|TB|CAP|KAP|DRJ|SASE|SAŞE|GRN)\.?(?=\s|$)/);
+    const hacim = adUpper.match(/(?:^|\s)(\d+(?:[.,]\d+)?)\s*(ML|GR|G)\.?(?=\s|$)/);
+    const miktar = adet ? `${adet[1]} adet` : hacim ? `${hacim[1]} ${hacim[2].toLocaleLowerCase("tr-TR")}` : "";
+    return { sekil, miktar, adet: adet ? Number(adet[1]) : 0 };
+  }
+
   function renderTablo() {
     if (!el.ilacTabloGovde) return;
     const arama = el.aramaInput ? norm(el.aramaInput.value) : "";
-    el.ilacTabloGovde.innerHTML = ilaclar.filter(i => norm(i.ad).includes(arama)).map(i => `
-      <tr>
-        <td>${i.ad}</td>
-        <td>${formatFiyat(i.fiyat)}</td>
-        <td>${i.toplamTablet}</td>
-        <td>${i.acTok}</td>
-        <td><button class="btn btn-danger btn-sm" onclick="window.deleteMed('${i.id}')">Sil</button></td>
-      </tr>
-    `).join("");
+    el.ilacTabloGovde.innerHTML = ilaclar.filter((i) => norm(i.ad).includes(arama)).map((i) => {
+      const form = ilacSekliBilgisiBul(i.ad);
+      return `
+        <tr>
+          <td>${escapeHtml(i.ad)}</td>
+          <td><span class="form-badge">${form.sekil}</span>${form.miktar ? `<small class="form-quantity">${form.miktar}</small>` : ""}</td>
+          <td>${formatFiyat(i.fiyat)}</td>
+          <td>${Number(i.toplamTablet) || 0}</td>
+          <td>${Number(i.gunlukDoz) || 1} / gün</td>
+          <td>${escapeHtml(i.acTok || "Belirtilmemiş")}</td>
+          <td>${Number(i.icilenSayi) || 0} alım</td>
+          <td><button class="btn btn-danger btn-sm" onclick="window.deleteMed('${escapeHtml(i.id)}')">Sil</button></td>
+        </tr>
+      `;
+    }).join("");
   }
 
   function renderAll() {

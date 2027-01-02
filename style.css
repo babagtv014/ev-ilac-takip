@@ -449,6 +449,8 @@ body {
 .theme-toggle { font-weight: 600; }
 .table-wrap { border: 1px solid var(--border-color); border-radius: 13px; }
 table { margin-top: 0; }
+.form-badge { display: inline-flex; padding: 4px 8px; border: 1px solid var(--border-color); border-radius: 999px; background: color-mix(in srgb, var(--primary-color) 10%, var(--surface-color)); color: var(--primary-color); font-size: .75rem; font-weight: 700; white-space: nowrap; }
+.form-quantity { display: block; margin-top: 4px; color: var(--text-muted); font-size: .75rem; }
 th, td { padding: 13px 14px; }
 th { position: sticky; top: 0; background: var(--surface-color); font-size: .78rem; letter-spacing: .045em; text-transform: uppercase; }
 tbody tr { transition: background-color .15s ease; }
