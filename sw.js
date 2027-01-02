@@ -1,4 +1,4 @@
-const CACHE_NAME = "ev-ilac-takip-v1";
+const CACHE_NAME = "ev-ilac-takip-v2";
 const CORE_FILES = [
   "./",
   "./index.html",

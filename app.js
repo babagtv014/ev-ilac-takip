@@ -25,6 +25,7 @@
   let aktifDetayId = null;
   let sonKareOzeti = "";
   let fiyatAramaZamanlayici = null; // Fiyat araması için zamanlayıcı eklendi
+  let fiyatAramaNesil = 0;
 
   if (typeof ZXing !== "undefined" && typeof ZXing.BrowserMultiFormatReader === "function") {
     codeReader = new ZXing.BrowserMultiFormatReader();
@@ -202,9 +203,15 @@
     if (!el.ilacAd || !el.ilacFiyat || barkodlaDogrulananIlac) return;
     const ad = el.ilacAd.value.trim();
     if (!ad) return;
+    const aramaNesil = fiyatAramaNesil;
 
     const fiyat = await hibritFiyatBul(ad);
-    if (fiyat !== null && !barkodlaDogrulananIlac) {
+    if (
+      fiyat !== null &&
+      !barkodlaDogrulananIlac &&
+      aramaNesil === fiyatAramaNesil &&
+      el.ilacAd.value.trim() === ad
+    ) {
       el.ilacFiyat.value = fiyat;
     }
   }
@@ -727,6 +734,9 @@
     if (!el.ilacAd || !el.toplamTablet) return;
     const ad = el.ilacAd.value.trim();
     if (!ad) return;
+    fiyatAramaNesil++;
+    clearTimeout(fiyatAramaZamanlayici);
+    fiyatAramaZamanlayici = null;
 
     const yeni = {
       id: "ilc-" + Date.now(),
@@ -753,6 +763,33 @@
     }
     renderAll();
     tetikleTitresem(120);
+  }
+
+  function formTemizle() {
+    fiyatAramaNesil++;
+    clearTimeout(fiyatAramaZamanlayici);
+    fiyatAramaZamanlayici = null;
+    barkodlaDogrulananIlac = true;
+    barkodSktDogrulandi = false;
+    etiketBilgisiOkundu = false;
+    barkodBilgisiOkundu = false;
+
+    el.ilacForm?.reset();
+    if (el.ocrDurum) {
+      el.ocrDurum.textContent = "";
+      el.ocrDurum.hidden = true;
+    }
+    if (el.ocrMetinOnizleme) {
+      el.ocrMetinOnizleme.textContent = "";
+      el.ocrMetinOnizleme.hidden = true;
+    }
+    [el.etiketFotoInput, el.etiketKameraInput, el.barkodFotoInput].forEach((input) => {
+      if (input) input.value = "";
+    });
+    canliBarkodKapat();
+    canliKontrolGuncelle();
+    barkodlaDogrulananIlac = false;
+    tetikleTitresem(40);
   }
 
   function ilaciAldim(id, dozAnahtari = null) {
@@ -947,6 +984,7 @@
     });
     el.btnCanliBarkod?.addEventListener("click", canliBarkodBaslat);
     el.barkodKameraKapatBtn?.addEventListener("click", canliBarkodKapat);
+    el.btnFormTemizle?.addEventListener("click", formTemizle);
     el.btnTumunuSil?.addEventListener("click", tumIlaclariKaldir);
     el.aramaInput?.addEventListener("input", renderTablo);
     
