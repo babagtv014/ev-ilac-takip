@@ -24,11 +24,19 @@ function cleanBarcode(value) {
   if (!s) return "";
 
   if (/^[\d.,]+E[+-]?\d+$/i.test(s)) {
-    const number = Number(s.replace(",", "."));
-    if (Number.isFinite(number)) s = number.toFixed(0);
+    // Bilimsel gösterimde kaybolan haneler geri üretilemez; sahte barkod yazma.
+    return "";
   }
 
   return s.replace(/\D/g, "").replace(/^0+/, "");
+}
+
+function validGtin(value) {
+  const digits = String(value ?? "").replace(/\D/g, "");
+  if (![8, 12, 13, 14].includes(digits.length)) return false;
+  const body = digits.slice(0, -1).split("").reverse();
+  const sum = body.reduce((total, digit, index) => total + Number(digit) * (index % 2 === 0 ? 3 : 1), 0);
+  return (10 - (sum % 10)) % 10 === Number(digits.at(-1));
 }
 
 // Türkçe ve uluslararası fiyat yazımlarını sayıya çevirir.
@@ -102,16 +110,20 @@ function donustur() {
 
     const seen = new Set();
     const ilaclar = [];
+    let bilimselGosterim = 0;
+    let hataliKontrolHanesi = 0;
 
     for (let i = 0; i < lines.length; i++) {
       const cols = parseTSVLine(lines[i]);
-      
+      const hamBarkod = clean(cols[0]);
       const barkod = cleanBarcode(cols[0]);
       const ad = clean(cols[1]);
       const fiyat = parsePrice(cols[2]);
       const firma = clean(cols[3]);
 
       if (!ad) continue;
+      if (/^[\d.,]+E[+-]?\d+$/i.test(hamBarkod)) bilimselGosterim++;
+      else if (barkod && !validGtin(barkod)) hataliKontrolHanesi++;
 
       // Aynı ilacı/barkodu tekrar ekleme
       const key = `${barkod}|${ad.toLowerCase()}`;
@@ -147,6 +159,8 @@ function donustur() {
     console.log(`İşlem Başarılı!`);
     console.log(`Okunan Satır: ${lines.length}`);
     console.log(`Eklenen İlaç: ${ilaclar.length}`);
+    console.log(`Bilimsel gösterim nedeniyle boş bırakılan barkod: ${bilimselGosterim}`);
+    console.log(`GTIN kontrol hanesi hatalı barkod: ${hataliKontrolHanesi}`);
     console.log(`Dosya: ${OUTPUT}`);
     console.log("-----------------------------------------");
 
